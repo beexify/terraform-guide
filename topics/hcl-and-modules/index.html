@@ -6,7 +6,7 @@
   <title>HCL 語法、DAG 依賴圖與模組化設計 · Terraform Interactive Guide</title>
   <meta
     name="description"
-    content="深入拆解 Terraform DAG 自動並行機制、count 索引位移災難 vs for_each 穩定鍵值實測、lifecycle 防護與可複用 GCP Module 設計。"
+    content="深入拆解 Terraform DAG 自動平行機制、count 索引位移災難 vs for_each 穩定鍵值實測、lifecycle 防護與可複用 GCP Module 設計。"
   />
   <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,9 +31,9 @@
           <span class="ka-tag ka-tag--info">DAG · for_each · Modules</span>
         </div>
         <h1>HCL 語法、DAG 依賴圖與模組化設計</h1>
-        <div class="ka-hero__subtitle">隱式依賴自動並行、count vs for_each 避坑實測與 GCP 模組邊界設計</div>
+        <div class="ka-hero__subtitle">隱式依賴自動平行、count vs for_each 陷阱實測與 GCP 模組邊界設計</div>
         <p class="ka-lead">
-          把所有資源塞進單一 <code>main.tf</code> 一開始很快，但當專案長大到數十個 GCP Subnet、GCE 與 Cloud SQL 時，錯誤的迴圈寫法（例如用 <code>count</code> 管清單）或過度串行的 <code>depends_on</code> 會讓線上資源無辜重建。這一課用 3 組實測實驗徹底打通 HCL 架構力。
+          把所有資源塞進單一 <code>main.tf</code> 一開始很快，但當專案長大到數十個 GCP Subnet、GCE 與 Cloud SQL 時，錯誤的迴圈寫法（例如用 <code>count</code> 管清單）或過度循序化的 <code>depends_on</code> 會讓線上資源無辜重建。這一課用 3 組實測實驗徹底打通 HCL 架構力。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
@@ -42,7 +42,7 @@
         </div>
 
         <div class="ka-hero__actions">
-          <a class="ka-btn ka-btn--primary" href="#sec-dag">觀看 DAG 並行圖解動畫 ↓</a>
+          <a class="ka-btn ka-btn--primary" href="#sec-dag">觀看 DAG 平行圖解動畫 ↓</a>
           <a class="ka-btn" href="#sec-count-foreach">實測 count 索引位移災難</a>
         </div>
       </div>
@@ -53,7 +53,7 @@
         <div class="ka-toc__title">章節目錄</div>
         <ul class="ka-toc__list">
           <li><a class="ka-toc__link is-active" href="#sec-hcl-blocks">01 HCL 核心積木</a></li>
-          <li><a class="ka-toc__link" href="#sec-dag">02 DAG 依賴圖與並行</a></li>
+          <li><a class="ka-toc__link" href="#sec-dag">02 DAG 依賴圖與平行</a></li>
           <li><a class="ka-toc__link" href="#sec-count-foreach">03 count vs for_each</a></li>
           <li><a class="ka-toc__link" href="#sec-lifecycle">04 lifecycle 防護與條件</a></li>
           <li><a class="ka-toc__link" href="#sec-modules">05 Module 模組資料流</a></li>
@@ -144,7 +144,7 @@
         <section id="sec-dag" aria-labelledby="heading-dag">
           <div class="ka-section-head">
             <span class="ka-eyebrow">02 / Resource Graph (DAG) &amp; Parallelism</span>
-            <h2 id="heading-dag">Resource Graph（DAG）：隱式依賴如何自動全速並行？</h2>
+            <h2 id="heading-dag">Resource Graph（DAG）：隱式依賴如何自動全速平行？</h2>
             <p>
               寫 Terraform 時不需要自己排誰先誰後：只要在 Subnet 裡引用 <code>google_compute_network.vpc.id</code>，Core 就會自動建出一張<strong>有向無環圖（DAG）</strong>。切換下方模式，對比「隱式屬性引用」與「濫用 <code>depends_on</code>」的執行速度與風險差異。
             </p>
@@ -154,8 +154,8 @@
             <div class="tf-toolbar">
               <strong style="font-size:0.9rem;">切換依賴宣告風格：</strong>
               <div class="ka-segmented" id="tf-dag-mode-group" role="group" aria-label="DAG 依賴模式切換">
-                <button type="button" class="ka-segmented__btn is-active" data-dag-mode="implicit">隱式屬性引用（自動並行 Wave · ~3m 10s）</button>
-                <button type="button" class="ka-segmented__btn" data-dag-mode="explicit">濫用 depends_on（退化串行 · ~7m 40s）</button>
+                <button type="button" class="ka-segmented__btn is-active" data-dag-mode="implicit">隱式屬性引用（自動平行 Wave · ~3m 10s）</button>
+                <button type="button" class="ka-segmented__btn" data-dag-mode="explicit">濫用 depends_on（退化為循序 · ~7m 40s）</button>
               </div>
             </div>
 
@@ -163,14 +163,14 @@
 
             <div class="ka-stage">
               <div class="ka-legend">
-                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>當前 Wave 並行建立中</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>當前 Wave 平行建立中</span>
                 <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-ok)"></span>已完成建置</span>
-                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-warn)"></span>受人為 depends_on 強制串行</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-warn)"></span>受人為 depends_on 強制循序</span>
                 <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-border-strong)"></span>等待上游完成</span>
               </div>
 
               <div class="ka-canvas-wrap">
-                <canvas id="tf-dag-canvas" height="280" aria-label="GCP Terraform DAG 依賴拓撲並行播放畫布"></canvas>
+                <canvas id="tf-dag-canvas" height="280" aria-label="GCP Terraform DAG 依賴拓撲平行播放畫布"></canvas>
               </div>
 
               <div class="tf-dag-nodes-bar" id="tf-dag-node-pills" role="group" aria-label="點選檢視資源依賴語法">
@@ -185,7 +185,7 @@
                     <span class="ka-narrative__step" id="tf-dag-nar-step">WAVE 1 / 4</span>
                     <span class="ka-narrative__title" id="tf-dag-nar-title">步驟標題</span>
                   </div>
-                  <span class="ka-tag ka-tag--accent" id="tf-dag-nar-badge">並行階段</span>
+                  <span class="ka-tag ka-tag--accent" id="tf-dag-nar-badge">平行階段</span>
                 </div>
                 <p class="ka-narrative__desc" id="tf-dag-nar-desc"></p>
                 <div class="ka-narrative__impact" id="tf-dag-nar-impact"></div>
@@ -200,7 +200,7 @@
         <section id="sec-count-foreach" aria-labelledby="heading-count-foreach">
           <div class="ka-section-head">
             <span class="ka-eyebrow">03 / Loops Pitfall: count vs for_each</span>
-            <h2 id="heading-count-foreach">經典大坑：為什麼管清單千萬別用 <code>count</code>，而要選 <code>for_each</code>？</h2>
+            <h2 id="heading-count-foreach">經典陷阱：為什麼管清單千萬別用 <code>count</code>，而要選 <code>for_each</code>？</h2>
             <p>
               <code>count</code> 用的是陣列索引（<code>[0], [1], [2]</code>），而 <code>for_each</code> 用的是 Map 語意化鍵值（<code>["subnet-web"]</code>）。試著在下方清單<strong>把中間的 <code>subnet-api</code> 刪掉</strong>，親眼看兩者在 <code>terraform plan</code> 產生的天壤之別！
             </p>
@@ -245,7 +245,7 @@
             <div class="ka-callout ka-callout--tip" style="margin-top:1rem;">
               <div class="ka-callout__title"><code>count</code> 什麼時候才是正確用法？「布林條件開關」！</div>
               <p>
-                當你管理多個同質資源（Subnets、Buckets、Firewall Rules、IAM 綁定）時，<strong>永遠用 <code>for_each</code></strong>。<code>count</code> 唯一推薦的場景是 0/1 條件開關，例如：<code>count = var.enable_cloud_nat ? 1 : 0</code>，因為只有 1 個時不存在索引位移問題。
+                當你管理多個同質資源（Subnets、Buckets、Firewall Rules、IAM 綁定）時，<strong>永遠用 <code>for_each</code></strong>。<code>count</code> 唯一推薦的情境是 0/1 條件開關，例如：<code>count = var.enable_cloud_nat ? 1 : 0</code>，因為只有 1 個時不存在索引位移問題。
               </p>
             </div>
           </div>
@@ -270,7 +270,7 @@
               </div>
               <h3><code>prevent_destroy = true</code></h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                一旦掛在 <strong>Cloud SQL</strong> 或 <strong>GCS State Bucket</strong> 上，任何企圖刪除或強制重建（<code>-/+</code>）它的 Plan 都會直接報錯拒絕執行，確保資料不因手誤蒸發。
+                一旦掛在 <strong>Cloud SQL</strong> 或 <strong>GCS State Bucket</strong> 上，任何企圖刪除或強制重建（<code>-/+</code>）它的 Plan 都會直接發生錯誤並拒絕執行，確保資料不因手誤蒸發。
               </p>
             </article>
 
@@ -371,7 +371,7 @@
                 <tr>
                   <td><strong>資源組合</strong></td>
                   <td>把 4～10 個強關聯資源包成標準架構（VPC + Subnets + Router + Cloud NAT + VPC Flow Logs）</td>
-                  <td>只包單一 <code>google_storage_bucket</code> 卻要把 30 個官方屬性原封不動透傳一遍</td>
+                  <td>只包單一 <code>google_storage_bucket</code> 卻要把 30 個官方屬性原封不動逐一轉傳一遍</td>
                 </tr>
                 <tr>
                   <td><strong>預設合規防線</strong></td>

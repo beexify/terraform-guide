@@ -103,7 +103,7 @@
       badgeState.textContent = state.planned ? '已 Refresh 校準' : '上次紀錄 (v1)';
       badgeState.className = 'ka-tag ' + (state.planned ? 'ka-tag--accent' : 'ka-tag--info');
 
-      badgeGcp.textContent = !state.gcp.exists ? '雲端資源遺失' : gcpDrift ? '發生 Drift 漂移' : '健康運行';
+      badgeGcp.textContent = !state.gcp.exists ? '雲端資源遺失' : gcpDrift ? '發生 Drift 漂移' : '健康運作';
       badgeGcp.className = 'ka-tag ' + (!state.gcp.exists ? 'ka-tag--danger' : gcpDrift ? 'ka-tag--warn' : 'ka-tag--ok');
 
       kvHcl.innerHTML =
@@ -158,12 +158,13 @@
           { cls: 'tf-diff-muted', text: '    }' }
         ];
         callout.className = 'ka-callout ka-callout--info';
-        calloutTitle.textContent = '標準變更高階演進：Config 帶動雲端更新';
+        calloutTitle.textContent = '標準變更流程：Config 帶動雲端更新';
         calloutBody.textContent = '這是最健康的日常開發節奏：我們只改了 HCL，Refresh 確認雲端與 State 吻合後，Plan 精準產出原地升級計畫。';
       } else if (state.scenario === 'console-drift') {
         planStatus.textContent = 'Note: Objects have changed outside of Terraform · Plan: 0 to add, 1 to change, 0 to destroy.';
         lines = [
           { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+          { cls: 'tf-diff-muted', text: 'google_compute_firewall.https: Refreshing state... [id=allow-https]' },
           { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform (偵測到 Console 手改！)' },
           { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_firewall" "https" {' },
           { cls: 'tf-diff-chg', text: '      ~ ports = ["443", "22"] -> ["443"]  # Terraform 將把偷偷開啟的 22 Port 關回藍圖規格' },
@@ -195,7 +196,7 @@
           ];
           callout.className = 'ka-callout ka-callout--ok';
           calloutTitle.textContent = '加上 moved {} 成功救場！僅改帳本地址、GCP 零重啟';
-          calloutBody.textContent = '有了 moved {} 區塊，Terraform 知道 api_v2 就是原本的 vm-web-8412，只更新 State 裡的邏輯名稱，完全不會砍掉或影響運行中的主機。';
+          calloutBody.textContent = '有了 moved {} 區塊，Terraform 知道 api_v2 就是原本的 vm-web-8412，只更新 State 裡的邏輯名稱，完全不會砍掉或影響運作中的主機。';
         } else {
           planStatus.textContent = 'Plan: 1 to add, 0 to change, 1 to destroy. (危險！改名變成砍舊建新)';
           lines = [
@@ -227,6 +228,9 @@
     if (movedToggle) {
       movedToggle.addEventListener('change', function () {
         state.hasMoved = movedToggle.checked;
+        if (state.planned && state.scenario === 'rename') {
+          state.tfstate.addr = state.hasMoved ? 'google_compute_instance.api_v2' : BASELINE.state.addr;
+        }
         render();
       });
     }
@@ -266,7 +270,7 @@
         badge: '1 / 5 · 併發起點',
         tone: '',
         desc: '工程師 A 要新增 Firewall 規則，工程師 B 同時要建一個 GCS Bucket。兩人在同一個時間點讀取了「還沒有鎖定保護」的 State v1。',
-        impact: '隱患開始：兩邊手上的基地基準（Base State）都是 v1，彼此完全不知道對方也在跑 apply。',
+        impact: '隱患開始：兩邊手上的基準狀態（Base State）都是 v1，彼此完全不知道對方也在跑 apply。',
         log: '[t=0s] Engineer A & B both read state v1 (3 resources). No lock acquired!'
       },
       {
@@ -295,9 +299,9 @@
       },
       {
         title: 'Step 5 · 後續協作全面錯亂：撞名失敗與資源失控',
-        badge: '5 / 5 · 不可回復風險',
+        badge: '5 / 5 · 無法復原風險',
         tone: 'danger',
-        desc: '下一次 A 再跑 apply 時，Terraform 看帳本以為 Firewall 不存在又試圖重開（撞名報錯）；更糟的是若兩人互刪資源，會把關鍵帳本永久洗掉。',
+        desc: '下一次 A 再跑 apply 時，Terraform 看帳本以為 Firewall 不存在又試圖重開（因名稱重複發生錯誤）；更糟的是若兩人互刪資源，會把關鍵帳本永久洗掉。',
         impact: '結論：只要超過 1 個人或有 CI/CD，就絕對不能使用沒有 Lock 保護的本地或無鎖定儲存。',
         log: '[t=15s] Next plan fails: google_compute_firewall already exists (orphaned in GCP).'
       }
@@ -323,8 +327,8 @@
         title: 'Step 3 · A 套用完成寫入 State v2，GCS Versioning 自動保留 v1',
         badge: '3 / 5 · 版本留存與寫入',
         tone: 'ok',
-        desc: 'A 安全在 GCP 建立 Firewall 後，將完整 State v2 寫入 GCS。因為 Bucket 開啟了 Object Versioning，舊版 v1 也會自動被封存保留以備隨時還原。',
-        impact: '雙重保險：鎖定防止寫入衝突，Versioning 則防止人為誤刪或損毀時的快速救回。',
+        desc: 'A 安全在 GCP 建立 Firewall 後，將完整 State v2 寫入 GCS。因為 Bucket 開啟了 Object Versioning，舊版 v1 也會自動被封存保留以備隨時復原。',
+        impact: '雙重保險：鎖定防止寫入衝突，Versioning 則防止人為誤刪或毀損時能快速復原。',
         log: '[t=7s] A committed state v2 (v1 archived by GCS Object Versioning).'
       },
       {
@@ -337,7 +341,7 @@
       },
       {
         title: 'Step 5 · B 重新執行，讀到最新 State v2 並安全疊加為 v3',
-        badge: '5 / 5 · 一致性閉環',
+        badge: '5 / 5 · 一致性流程',
         tone: 'ok',
         desc: 'B 重新發起 apply 並成功取得新鎖定，這次他讀到的是包含 Firewall 的最新 v2！接著安全建置 Bucket 並產出完美的 State v3（完整追蹤所有 5 個資源）。',
         impact: '結果：團隊與 CI/CD 排隊依序收斂，GCP 實況與 State 帳本 100% 吻合。',
@@ -760,7 +764,7 @@
       legacy: '不可直接跑進 GCS Console 亂刪其他檔案，只透過官方 Lock ID 解鎖',
       filename: 'emergency-unlock.sh',
       code:
-        '# 1. 先查看報錯訊息顯示的 Lock Info (Who, Created, ID)\n' +
+        '# 1. 先查看錯誤訊息顯示的 Lock Info (Who, Created, ID)\n' +
         '# 2. 再三確認該 CI Job 已經完全中止！\n' +
         'terraform force-unlock 98f1a4b2-0c3d-4e99-8871-abc123456789'
     }

@@ -6,7 +6,7 @@
   <title>Terraform 核心原理與全景入門 · Terraform Interactive Guide</title>
   <meta
     name="description"
-    content="從 ClickOps 痛點出發，透過宣告式 vs 命令式模擬、Core 與 Google Provider 4 層架構、Init/Plan/Apply 動畫與 Plan Diff 診斷，建立 Terraform 核心心智模型。"
+    content="從 ClickOps 痛點出發，透過宣告式 vs 命令式模擬、Core 與 Google Provider 5 層核心架構、Init/Plan/Apply 動畫與 Plan Diff 診斷，建立 Terraform 核心心智模型。"
   />
   <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -53,7 +53,7 @@
         <div class="ka-toc__title">章節目錄</div>
         <ul class="ka-toc__list">
           <li><a class="ka-toc__link is-active" href="#sec-why">01 為什麼需要 IaC</a></li>
-          <li><a class="ka-toc__link" href="#sec-arch">02 核心 4 層架構</a></li>
+          <li><a class="ka-toc__link" href="#sec-arch">02 5 層核心架構</a></li>
           <li><a class="ka-toc__link" href="#sec-workflow">03 核心工作流動畫</a></li>
           <li><a class="ka-toc__link" href="#sec-plan-diff">04 Plan 符號診斷</a></li>
           <li><a class="ka-toc__link" href="#sec-first-gcp">05 第一份 GCP 設定</a></li>
@@ -147,12 +147,12 @@
         </section>
 
         <!-- ================================================================
-             02. 4-Layer Architecture Stack Inspector
+             02. 5-Layer Architecture Stack Inspector
              ================================================================ -->
         <section id="sec-arch" aria-labelledby="heading-arch">
           <div class="ka-section-head">
             <span class="ka-eyebrow">02 / Architecture &amp; Providers</span>
-            <h2 id="heading-arch">Terraform 4 層核心架構：Core 如何驅動 GCP API？</h2>
+            <h2 id="heading-arch">Terraform 5 層核心架構：Core 如何驅動 GCP API？</h2>
             <p>
               Terraform 本身（<code>terraform</code> 二進位執行檔）其實不認識任何雲端資源。所有 GCP、Kubernetes 或 Cloudflare 的資源邏輯，都封裝在可獨立版本更新的 <strong>Provider Plugin</strong> 裡。點擊左側任一層查看詳細職責。
             </p>
@@ -223,7 +223,7 @@
                 <div>
                   <div class="tf-inspector__meta" style="margin-bottom:0.75rem;">
                     <div class="tf-meta-box">
-                      <span>通訊協議 / 格式</span>
+                      <span>通訊協定 / 格式</span>
                       <strong id="tf-arch-proto"></strong>
                     </div>
                     <div class="tf-meta-box">
@@ -353,7 +353,7 @@
                   <td><code>-/+</code></td>
                   <td><strong>Destroy and Replace</strong>（先刪再建）</td>
                   <td><strong>高風險中斷！</strong>舊資源先毀損才建新資源，可能掉資料或斷線</td>
-                  <td>更改 GCE <code>zone</code> / <code>machine_type</code>（無 allow_stopping_for_update 時）或開機映像檔</td>
+                  <td>更改 GCE <code>zone</code>、<code>boot_disk</code> 開機映像檔，或 Cloud SQL <code>name</code> / <code>region</code></td>
                 </tr>
                 <tr>
                   <td><code>+/-</code></td>
@@ -503,7 +503,7 @@
               <summary>2. .terraform.lock.hcl 與 .terraform/ 資料夾哪一個應該放進 Git？</summary>
               <div class="ka-accordion__body">
                 <p>
-                  <strong><code>.terraform.lock.hcl</code> 一定要放進 Git！</strong>它記錄了 Google Provider 的精確版本與雜湊校驗碼（類似 <code>package-lock.json</code>），能確保每位工程師與 CI/CD 跑出完全一致的結果（跨平台可用 <code>terraform providers lock -platform=linux_amd64 -platform=darwin_arm64</code> 預先產生雜湊）。相反地，<code>.terraform/</code> 資料夾裡面是數百 MB 的二進位執行檔，應列入 <code>.gitignore</code>。
+                  <strong><code>.terraform.lock.hcl</code> 一定要放進 Git！</strong>它記錄了 Google Provider 的精確版本與雜湊驗證碼（類似 <code>package-lock.json</code>），能確保每位工程師與 CI/CD 跑出完全一致的結果（跨平台可用 <code>terraform providers lock -platform=linux_amd64 -platform=darwin_arm64</code> 預先產生雜湊）。相反地，<code>.terraform/</code> 資料夾裡面是數百 MB 的二進位執行檔，應列入 <code>.gitignore</code>。
                 </p>
               </div>
             </details>

@@ -1,7 +1,7 @@
 /* ==========================================================================
    Lesson 01: Terraform Fundamentals — Interactive Simulators
    1. Declarative (HCL) vs. Imperative (gcloud CLI) Side-by-Side Lab
-   2. 4-Layer Architecture Stack Inspector
+   2. 5-Layer Architecture Stack Inspector
    3. Core Workflow HiDPI Canvas Playback (Write -> init -> plan -> apply -> destroy)
    4. Plan Diff Symbol Diagnostic (+ / ~ / -/+ / +/- / -)
    ========================================================================== */
@@ -60,7 +60,7 @@
         " - The resource 'projects/.../web-01' already exists",
       impTone: 'danger',
       impResultTitle: '執行失敗：Exit Code 1（需手寫大量 if-else 判斷）',
-      impResult: 'gcloud create 遇到同名資源直接報錯中斷。若改寫腳本去查「是否存在，存在就跳過」，程式碼會迅速膨脹且難以維護。',
+      impResult: 'gcloud create 遇到同名資源直接發生錯誤中斷。若改寫腳本去查「是否存在，存在就跳過」，程式碼會迅速膨脹且難以維護。',
       decBadge: '冪等無異動',
       decBadgeClass: 'ka-tag--ok',
       decCode:
@@ -172,7 +172,7 @@
   }
 
   /* ========================================================================
-     2. 4-Layer Architecture Stack Inspector
+     2. 5-Layer Architecture Stack Inspector
      ======================================================================== */
   var ARCH_LAYERS = {
     hcl: {
@@ -188,10 +188,10 @@
       title: '2. Terraform Core（核心圖論與調解引擎）',
       badge: '執行大腦 · DAG & Diff',
       badgeClass: 'ka-tag--info',
-      desc: '由 Go 編譯而成的 terraform 單一執行檔。負責四大核心任務：讀取並插值變數、向遠端 State 取得上次紀錄並刷新雲端狀態、建立資源依賴圖（DAG）以決定並行順序，以及計算出要給工程師審核的 Execution Plan。',
+      desc: '由 Go 編譯而成的 terraform 單一執行檔。負責四大核心任務：讀取並插值變數、向遠端 State 取得上次紀錄並刷新雲端狀態、建立資源依賴圖（DAG）以決定平行順序，以及計算出要給工程師審核的 Execution Plan。',
       proto: '透過本機 gRPC IPC 驅動各個 Provider',
       artifact: 'terraform 二進位檔（>= 1.9）',
-      chips: ['不直接寫死各家雲端 API', '負責計算 + / ~ / -/+ Diff', '自動並行無相依資源']
+      chips: ['不直接寫死各家雲端 API', '負責計算 + / ~ / -/+ Diff', '自動平行無相依資源']
     },
     provider: {
       title: '3. Provider Plugin（例如 hashicorp/google）',
@@ -215,7 +215,7 @@
       title: '5. GCP Cloud APIs（雲端基礎設施實況）',
       badge: 'Actual State · 雲端實況',
       badgeClass: 'ka-tag--ok',
-      desc: '真實運行在 Google Cloud 機房（如台灣 asia-east1）的資源實體。每次 plan 階段 Terraform Core 都會透過 Google Provider 呼叫 GCP GET API 進行 Refresh，藉此偵測是否有人偷偷進 GCP Console 手動改過設定（Config Drift）。',
+      desc: '真實運作在 Google Cloud 機房（如台灣 asia-east1）的資源實體。每次 plan 階段 Terraform Core 都會透過 Google Provider 呼叫 GCP GET API 進行 Refresh，藉此偵測是否有人偷偷進 GCP Console 手動改過設定（Config Drift）。',
       proto: 'HTTPS REST / Cloud APIs（ADC 或 WIF 驗證）',
       artifact: 'VPC / Subnet / GCE / GCS / GKE / Cloud SQL',
       chips: ['需預先啟用對應 GCP API', '建議使用 WIF 無靜態金鑰驗證', '支援 Drift 偵測']
@@ -319,16 +319,16 @@
       log: '$ terraform plan -out=tfplan   # Refreshing state... Plan: 3 to add, 0 to change, 0 to destroy.'
     },
     {
-      title: 'Step 4 · terraform apply（依 DAG 並行執行並寫入 State）',
+      title: 'Step 4 · terraform apply（依 DAG 平行執行並寫入 State）',
       badge: '4 / 5 · 調解套用生效',
       tone: 'ok',
-      desc: '確認 Plan 無誤後，Core 依照 DAG 依賴圖自動並行呼叫 Google Provider API：先建 VPC，完成後同時建立 Subnet 與 GCS Bucket，最後把每個資源的真實 GCP ID 與屬性完整寫回 State 帳本。',
+      desc: '確認 Plan 無誤後，Core 依照 DAG 依賴圖自動平行呼叫 Google Provider API：先建 VPC，完成後同時建立 Subnet 與 GCS Bucket，最後把每個資源的真實 GCP ID 與屬性完整寫回 State 帳本。',
       impact: '在正式 CI/CD 流程中，執行 terraform apply "tfplan" 能確保套用的內容與剛才 PR 審查的 Plan 100% 一致。',
       log: '$ terraform apply "tfplan"   # Apply complete! Resources: 3 added, 0 changed, 0 destroyed. (State v1 written)'
     },
     {
       title: 'Step 5 · Day-2 持續更新與 terraform destroy（安全退場）',
-      badge: '5 / 5 · 生命週期閉環',
+      badge: '5 / 5 · 生命週期循環',
       tone: 'warn',
       desc: '日常維運就是不斷重複「修改 HCL → plan → Review → apply」。當測試環境任務結束時，執行 terraform destroy 會由 DAG 逆序拆除（先砍 Subnet 裡的資源，最後才刪 VPC），把所有由 State 追蹤的資源歸零。',
       impact: '高風險防護：destroy 會摧毀全部納管資源！正式環境（Production）務必加上 prevent_destroy 與權限保護。',
@@ -481,7 +481,7 @@
         {
           title: 'GCP Cloud',
           sub: 'asia-east1 專案',
-          chip: isDestroy ? '已回收歸零' : stepIdx >= 3 ? '3 資源運行中' : '等待部署',
+          chip: isDestroy ? '已回收歸零' : stepIdx >= 3 ? '3 資源運作中' : '等待部署',
           lines: [
             isDestroy ? '✕ VPC 已移除' : stepIdx >= 3 ? '✓ app-prod-vpc' : '（無資源）',
             isDestroy ? '✕ Subnet 已移除' : stepIdx >= 3 ? '✓ web-asia-east1' : '（無資源）',
@@ -709,7 +709,7 @@
       risk: '低風險 · 無影響既有服務',
       riskClass: 'ka-tag--ok',
       explain:
-        'Terraform 偵測到 State 中尚無 google_storage_bucket.assets 紀錄，因此計畫呼叫 GCS API 新建一個儲存貯體。',
+        'Terraform 偵測到 State 中尚無 google_storage_bucket.assets 紀錄，因此計畫呼叫 GCS API 新建一個 GCS Bucket。',
       advice:
         'GCS Bucket 名稱是全域唯一的，實務上建議加上 "${var.project_id}-" 前綴或 random_id 避免撞名導致 apply 失敗。',
       lines: [
@@ -769,7 +769,7 @@
       explain:
         '當資源加上 lifecycle { create_before_destroy = true } 時，替換順序會反轉：Terraform 先建出新版本 Instance Template（搭配 name_prefix 避免同名衝突），待 MIG 切換完成後再刪舊版。',
       advice:
-        '注意：若資源名稱寫死（例如 name = "web-01"），先建新資源時會因名稱重複報錯，必須搭配 name_prefix 使用！',
+        '注意：若資源名稱寫死（例如 name = "web-01"），先建新資源時會因名稱重複而發生錯誤，必須搭配 name_prefix 使用！',
       lines: [
         { cls: 'tf-diff-rep', text: '  # google_compute_instance_template.api must be replaced' },
         { cls: 'tf-diff-add', text: '+/- resource "google_compute_instance_template" "api" {' },

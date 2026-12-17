@@ -47,7 +47,7 @@
       desc: '每個環境都有各自獨立的資料夾、backend.tf、GCP Project ID 與 CI 權限閘門。透過呼叫同一組 modules/ 確保結構一致，同時讓 dev 與 prod 在程式碼、State 與 IAM 上徹底分家。',
       points: [
         '爆炸半徑最小：在 envs/dev/ 誤跑 terraform destroy 絕對不可能影響 prod。',
-        '環境差異清楚可見：prod 多了 Multi-AZ Cloud SQL 或更大節點，可透過目錄內的參數一目了然，不會塞滿 if var.env == "prod" 判斷。',
+        '環境差異清楚可見：prod 多了 Regional HA Cloud SQL（availability_type = "REGIONAL"）或更大節點，可透過目錄內的參數一目了然，不會塞滿 if var.env == "prod" 判斷。',
         '天然搭配 GitHub CODEOWNERS，讓特定 SRE 才能核准 envs/prod/ 的修改。'
       ],
       verdict: '90% 以上使用 GCP 的工程團隊都應該從這個架構起步：清晰、安全、容易接入 WIF 分權。'
@@ -59,7 +59,7 @@
       blast: '偏高（共目錄易選錯）',
       blastSub: '同一資料夾跑錯 workspace 就危及線上',
       iam: '需靠外部參數切換',
-      iamSub: '同份 backend 檔，所有 State 混居一桶',
+      iamSub: '同份 backend 檔，所有 State 共用同一個 Bucket',
       complex: '中（HCL 充斥三元運算）',
       complexSub: '程式碼易出現 terraform.workspace == "prod" 分支',
       tree:
@@ -108,8 +108,8 @@
       ],
       desc: '在純目錄隔離的基礎上加上一層薄薄的 Orchestrator，解決跨 10 個以上環境時重複寫 backend "gcs" 與 provider 樣板檔的痛點，並支援跨 State 依賴執行。',
       points: [
-        '徹底 DRY Backend：因為原生 Terraform backend 區塊不能用變數，Terragrunt 可自動生成各環境專屬 GCS prefix。',
-        '支持跨模組 run-all plan/apply，把 00-vpc 與 10-gke 串成有順序的執行流。',
+        '徹底 DRY Backend：因為原生 Terraform backend 區塊不能用變數，Terragrunt 可自動產生各環境專屬 GCS prefix。',
+        '支援跨模組 run-all plan/apply，把 00-vpc 與 10-gke 串成有順序的執行流程。',
         '導入門檻：團隊必須額外學習 Terragrunt HCL 語法與除錯（近年原生 Terraform Stacks 也正在往這塊演進）。'
       ],
       verdict: '若團隊已有超過 5 個環境與 10+ 層細粒度 State，覺得重複樣板過多再導入；中小型團隊先用純目錄隔離即可。'
@@ -238,7 +238,7 @@
         badge: '5 / 5 · 生產環境同步完成 ✓',
         tone: 'ok',
         desc: '合併至 main 後觸發 production Environment 閘門，WIF 換取具寫入權限的 tf-apply-rw SA，取得 GCS .tflock 後建置資源並更新 State。',
-        impact: '理想閉環：開發者全程免碰生產權限，卻能順暢且安全地交付雲端變更。',
+        impact: '理想流程：開發者全程免碰生產權限，卻能順暢且安全地交付雲端變更。',
         log: '[Apply] GCS lock acquired -> google_compute_subnetwork.ml created -> State v18 committed!'
       }
     ],
@@ -260,7 +260,7 @@
         badge: '2 / 3 · Policy 阻擋失敗 ✕',
         tone: 'danger',
         desc: 'Trivy 掃描出 GCP-0001（GCS Bucket 允許 allUsers 公開存取）與未啟用 Uniform Bucket-Level Access，Workflow 直接以 Exit Code 1 失敗並封鎖 Merge 按鈕。',
-        impact: '自動止血：根本不需要人工盯梢，CI 在還沒取得任何 GCP 權杖前就擋下破口。',
+        impact: '自動止血：根本不需要人工緊盯，CI 在還沒取得任何 GCP 權杖前就擋下破口。',
         log: '[Trivy FAIL] CRITICAL AVD-GCP-0001: Bucket IAM exposes "allUsers"! Pipeline aborted.'
       },
       {
@@ -269,7 +269,7 @@
         title: 'Step 3 · 後續 Plan / Review / Apply 全部中止，等待工程師修正重送',
         badge: '3 / 3 · 安全中止（未碰觸雲端）',
         tone: 'danger',
-        desc: '工程師依據 PR 內的明確掃描報錯訊息，補上 public_access_prevention = "enforced" 並移除 allUsers 後再次 push，才會重新啟動後續 Plan 流程。',
+        desc: '工程師依據 PR 內的明確掃描錯誤訊息，補上 public_access_prevention = "enforced" 並移除 allUsers 後再次 push，才會重新啟動後續 Plan 流程。',
         impact: '合規價值：將組織資安規範程式碼化（Policy-as-Code），不讓一個疏忽流到線上。',
         log: '[Blocked] Merge blocked by branch protection rule (required check "Trivy Scan" failed).'
       }
@@ -278,10 +278,10 @@
       {
         activeIdx: 0,
         blockedAt: -1,
-        title: 'Step 1 · 工程師開立 PR（在模組中不小心改了 Cloud SQL instance 名稱或 tier 參數）',
+        title: 'Step 1 · 工程師開立 PR（在模組中不小心改了 Cloud SQL instance 名稱）',
         badge: '1 / 4 · PR 啟動檢查',
         tone: '',
-        desc: '工程師重構變數名稱時，意外讓正式環境的 google_sql_database_instance 名稱字串跟著變動，送出 PR。',
+        desc: '工程師重構變數名稱時，意外讓正式環境的 google_sql_database_instance 實體名稱（name 字串）跟著變動，送出 PR。',
         impact: '語法完全合法！這就是為什麼光靠 Lint 與資安掃描還不夠，必須看 Plan。',
         log: '[PR #144] terraform fmt & validate PASS.'
       },
@@ -308,10 +308,10 @@
       {
         activeIdx: 3,
         blockedAt: 3,
-        title: 'Step 4 · Reviewer 看到 PR 裡的「1 to destroy」立刻擋下，要求補上 moved {} 或修正名稱',
+        title: 'Step 4 · Reviewer 看到 PR 裡的「1 to destroy」立刻擋下，要求改回原名稱並補上防呆',
         badge: '4 / 4 · 人工審查成功擋災 ✕',
         tone: 'danger',
-        desc: 'Reviewer 要求 Request Changes 禁止合併！工程師修正參數（或加上 moved 區塊與 prevent_destroy）後重新產出 0 changes 的 Plan，成功守住線上資料庫。',
+        desc: 'Reviewer 要求 Request Changes 禁止合併！工程師將 Cloud SQL instance 名稱改回原設定（並為資源加上 prevent_destroy）後重新產出 0 changes 的 Plan，成功守住線上資料庫。',
         impact: '結論：「PR Plan 留言審查 ＋ 受保護 Main Apply」是保護有狀態基礎設施最重要的一道人工＋自動化雙保險。',
         log: '[Review] Changes Requested by @dba-lead: Destroy on Cloud SQL blocked! Merge halted.'
       }
@@ -495,7 +495,7 @@
       ctx.fillText(
         blockedAt !== -1
           ? 'PIPELINE HALTED：高風險變更未進入受保護 Apply 階段'
-          : 'GITHUB ACTIONS × GCP WIF · 無靜態金鑰安全閉環',
+          : 'GITHUB ACTIONS × GCP WIF · 無靜態金鑰安全交付流程',
         pad,
         h - 16
       );
@@ -643,7 +643,7 @@
     {
       id: 'no-git-state',
       title: '4. 嚴格執行 .gitignore 排除 *.tfstate*，不存放明文密碼',
-      desc: '搭配 GCP Secret Manager 動態管理應用密鑰，避免敏感資料庫密碼外洩於 Git 歷史。',
+      desc: '搭配 GCP Secret Manager 動態管理應用金鑰與機密資訊，避免敏感資料庫密碼外洩於 Git 歷史。',
       risk: '極高風險',
       defaultChecked: true
     },
@@ -664,7 +664,7 @@
     {
       id: 'blast-split',
       title: '7. 依爆炸半徑切分 State（Foundation / Platform / Workloads 與獨立環境 Project）',
-      desc: '避免單體 State 過於龐大，確保日常應用調整不波及核心 VPC 與資料庫。',
+      desc: '避免單一 State 過於龐大，確保日常應用調整不波及核心 VPC 與資料庫。',
       risk: '中風險',
       defaultChecked: true
     },
@@ -698,9 +698,14 @@
     function render() {
       var done = 0;
       var missingHigh = [];
+      var missingAll = [];
       CHECKLIST_ITEMS.forEach(function (item) {
         if (checked[item.id]) done += 1;
-        else missingHigh.push(item.risk + '：' + item.title.replace(/^\d+\.\s*/, ''));
+        else {
+          var cleanTitle = item.title.replace(/^\d+\.\s*/, '');
+          missingAll.push(cleanTitle);
+          if (item.risk === '極高風險') missingHigh.push(cleanTitle);
+        }
       });
 
       var total = CHECKLIST_ITEMS.length;
@@ -713,9 +718,10 @@
         levelEl.style.color = 'var(--ka-ok)';
         adviceEl.textContent = '所有關鍵安全、權限與 State 防線皆已就位！';
       } else if (pct >= 60) {
+        var priorityList = missingHigh.length ? missingHigh : missingAll;
         levelEl.textContent = '部分就緒';
         levelEl.style.color = 'var(--ka-warn)';
-        adviceEl.textContent = '尚餘 ' + (total - done) + ' 項缺口（優先補齊 WIF 與資料庫防誤刪）';
+        adviceEl.textContent = '尚餘 ' + (total - done) + ' 項缺口（優先補齊：' + priorityList.slice(0, 2).join('、') + '）';
       } else {
         levelEl.textContent = '高風險';
         levelEl.style.color = 'var(--ka-danger)';

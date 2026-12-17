@@ -49,7 +49,7 @@
       waveExplicit: 2,
       col: 1,
       row: 1,
-      ref: '隱式依賴 vpc.id（並行模式與 subnet_app 同時跑）',
+      ref: '隱式依賴 vpc.id（平行模式與 subnet_app 同時跑）',
       syntax: 'network = google_compute_network.vpc.id  # 無需等 subnet_app 完成'
     },
     {
@@ -60,8 +60,8 @@
       waveExplicit: 3,
       col: 1,
       row: 2,
-      ref: '隱式依賴 vpc.id（與兩個 Subnet 同時並行建立）',
-      syntax: 'network = google_compute_network.vpc.id  # 3 個資源同屬 Wave 2 並行'
+      ref: '隱式依賴 vpc.id（與兩個 Subnet 同時平行建立）',
+      syntax: 'network = google_compute_network.vpc.id  # 3 個資源同屬 Wave 2 平行'
     },
     {
       id: 'gce_api',
@@ -82,19 +82,19 @@
       waveExplicit: 5,
       col: 2,
       row: 1.6,
-      ref: '隱式依賴 subnet_db.network（與 gce_api 同時佈署）',
-      syntax: 'settings { ip_configuration { private_network = google_compute_network.vpc.id } }'
+      ref: '隱式依賴 subnet_db.network（與 gce_api 同時部署）',
+      syntax: 'settings { ip_configuration { private_network = google_compute_subnetwork.db.network } }'
     },
     {
       id: 'output',
-      label: 'output.ip',
-      full: 'output.api_endpoint',
+      label: 'output.endpoints',
+      full: 'output.endpoints',
       waveImplicit: 3,
       waveExplicit: 5,
       col: 3,
       row: 1,
-      ref: '隱式依賴 gce_api 執行完畢回傳 IP',
-      syntax: 'value = google_compute_instance.api.network_interface[0].network_ip'
+      ref: '隱式依賴 gce_api 與 cloudsql_pg 完成後輸出連線端點',
+      syntax: 'value = {\n  api_ip = google_compute_instance.api.network_interface[0].network_ip\n  db_ip  = google_sql_database_instance.pg.private_ip_address\n}'
     }
   ];
 
@@ -108,38 +108,38 @@
         impact: '自動推導：你完全不需要寫 depends_on，Terraform 從 .vpc.id 引用就讀懂前後關係。'
       },
       {
-        title: 'Wave 2 · VPC 完成後，subnet_app、subnet_db 與 fw_https「三路同時並行」',
-        badge: 'Wave 2 / 4 · 3 資源並行',
+        title: 'Wave 2 · VPC 完成後，subnet_app、subnet_db 與 fw_https「三路同時平行」',
+        badge: 'Wave 2 / 4 · 3 資源平行',
         tone: 'ok',
         desc: '三個資源都只依賴 vpc.id、彼此互不相依！Terraform Core 預設同時發出最多 10 個（-parallelism=10）gRPC API 呼叫同時建立它們。',
         impact: '時間大幅壓縮：3 個各需 30 秒的網路資源只需約 30 秒就全部完成，而非 90 秒！'
       },
       {
-        title: 'Wave 3 · gce_api 與 cloudsql_pg「雙路並行佈署」',
-        badge: 'Wave 3 / 4 · 2 資源並行',
+        title: 'Wave 3 · gce_api 與 cloudsql_pg「雙路平行部署」',
+        badge: 'Wave 3 / 4 · 2 資源平行',
         tone: 'ok',
         desc: '計算節點與最耗時的 Cloud SQL 資料庫同時啟動建置。兩者互不阻擋，最大化縮短整體 Apply 時間。',
         impact: '實戰效能：隱式引用讓大型基礎設施在總耗時上通常只有最長那條關鍵路徑（Critical Path）的時間。'
       },
       {
-        title: 'Wave 4 · 收集真實 IP 並輸出 output.api_endpoint',
+        title: 'Wave 4 · 收集真實 IP 並輸出 output.endpoints',
         badge: 'Wave 4 / 4 · 總耗時 ~3m 10s ✓',
         tone: 'ok',
         desc: '所有資源都寫入 State 後，Terraform 計算出最後的 output 並呈現於終端機或 CI 輸出。',
-        impact: '黃金法則：95% 以上的場景請直接用「資源屬性引用」表達依賴；只有真的存在看不見的副作用（如 IAM 生效延遲）才偶爾使用 depends_on。'
+        impact: '黃金法則：95% 以上的情境請直接用「資源屬性引用」表達依賴；只有真的存在看不見的副作用（如 IAM 生效延遲）才偶爾使用 depends_on。'
       }
     ],
     explicit: [
       {
         title: 'Step 1 · 建立 vpc（人為加上多餘 depends_on 鏈開始退化）',
-        badge: 'Step 1 / 6 · 串行排隊中',
+        badge: 'Step 1 / 6 · 循序排隊中',
         tone: 'warn',
         desc: '有些初學者為了「求心安」，習慣在每個資源都寫滿 depends_on = [前一個資源]，反而把漂亮的 DAG 壓扁成一條單線長龍。',
-        impact: '警告：過度的 depends_on 會強制關掉並行引擎，並造成下游資源無法在 Plan 階段預先評估部分屬性。'
+        impact: '警告：過度的 depends_on 會強制關掉平行引擎，並造成下游資源無法在 Plan 階段預先評估部分屬性。'
       },
       {
         title: 'Step 2 · 只建 subnet_app（其他兩個乾等！）',
-        badge: 'Step 2 / 6 · 無法並行',
+        badge: 'Step 2 / 6 · 無法平行',
         tone: 'warn',
         desc: '因為 subnet_db 人為寫了 depends_on = [google_compute_subnetwork.app]，原本可以同時發出的 API 被迫卡住排隊。',
         impact: '原本同時做只要 30 秒，現在開始一路累加等待時間。'
@@ -156,7 +156,7 @@
         badge: 'Step 4 / 6 · 繼續排隊',
         tone: 'warn',
         desc: '一條原本能 20 秒內設好的防火牆規則，被迫在所有 Subnet 建完後才輪到。',
-        impact: '整個部署過程從「網狀並行」退化成「逐行命令式腳本」。'
+        impact: '整個部署過程從「網狀平行」退化成「逐行命令式腳本」。'
       },
       {
         title: 'Step 5 · 等前面全部完成才建 gce_api',
@@ -166,10 +166,10 @@
         impact: 'CI/CD Runner 佔用時間倍增，團隊每次送 PR Plan / Apply 都要多等好幾分鐘。'
       },
       {
-        title: 'Step 6 · 最後才慢吞吞建 cloudsql_pg 與 output',
+        title: 'Step 6 · 最後才慢吞吞建 cloudsql_pg 與 output.endpoints',
         badge: 'Step 6 / 6 · 總耗時暴增至 ~7m 40s',
         tone: 'danger',
-        desc: '因為無法與 gce_api 並行，Cloud SQL 直到最後才開始建立。整體耗時比起隱式引用多出一倍以上！',
+        desc: '因為無法與 gce_api 平行，Cloud SQL 直到最後才開始建立。整體耗時比起隱式引用多出一倍以上！',
         impact: '解方：移除多餘的 depends_on，改為直接引用屬性（如 network = google_compute_network.vpc.id）。'
       }
     ]
@@ -372,8 +372,8 @@
       ctx.font = '700 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
       ctx.fillText(
         mode === 'implicit'
-          ? '並行模式 · 總波次 4 Waves（預估約 3m 10s）'
-          : '串行退化模式 · 被迫排成 6 步單線（預估約 7m 40s）',
+          ? '平行模式 · 總波次 4 Waves（預估約 3m 10s）'
+          : '循序退化模式 · 被迫排成 6 步單線（預估約 7m 40s）',
         16,
         h - 10
       );
@@ -511,7 +511,7 @@
             countHtml +=
               '<div class="tf-iter-row tf-iter-row--danger">' +
                 '<span class="tf-iter-row__addr">-/+ s[' + c + '] : ' + esc(oldItem.key) + ' → ' + esc(newItem.key) + '</span>' +
-                '<span class="tf-iter-row__status">💥 索引位移！被迫先銷毀 ' + esc(oldItem.key) + ' 再重建 ' + esc(newItem.key) + '（原本上面跑的機器全部受波及）</span>' +
+                '<span class="tf-iter-row__status">💥 索引位移！被迫先刪除 ' + esc(oldItem.key) + ' 再重建 ' + esc(newItem.key) + '（原本上面跑的機器全部受波及）</span>' +
               '</div>';
           }
         } else if (oldItem && !newItem) {
@@ -657,7 +657,7 @@
     vars: {
       title: 'Step 2 · Child Module variables.tf 接收並做前置驗證',
       badge: 'Input Contract',
-      desc: '子模組透過 variable validation 在 Plan 最早階段把關格式，避免等發送 GCP API 後才失敗報錯。',
+      desc: '子模組透過 variable validation 在 Plan 最早階段把關格式，避免等發送 GCP API 後才發生錯誤。',
       tree:
         'envs/prod/\n' +
         '├── main.tf\n' +
@@ -678,7 +678,7 @@
     impl: {
       title: 'Step 3 · Child Module main.tf 封裝實作與組織安全預設值',
       badge: 'Internal Implementation',
-      desc: '子模組在內部組裝 VPC、for_each Subnets、Cloud Router 與安全預設值（例如強制 private_ip_google_access = true），外部無法任意竄改內部資源細節。',
+      desc: '子模組在內部封裝 VPC、for_each Subnets 與安全預設值（例如強制 private_ip_google_access = true，實務亦可再擴充 Cloud Router 等元件），外部無法任意竄改內部資源細節。',
       tree:
         'envs/prod/\n' +
         '├── main.tf\n' +

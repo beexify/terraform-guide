@@ -31,14 +31,14 @@
           <span class="ka-tag ka-tag--info">GCP WIF · GitHub Actions</span>
         </div>
         <h1>多環境架構、安全權限與生產 CI/CD 實戰</h1>
-        <div class="ka-hero__subtitle">Blast Radius 爆炸半徑隔離、無靜態金鑰 WIF 與 GitOps PR 審核閉環</div>
+        <div class="ka-hero__subtitle">Blast Radius 爆炸半徑隔離、無靜態金鑰 WIF 與 GitOps PR 審核流程</div>
         <p class="ka-lead">
           真正進入多人團隊與正式環境後，最大的挑戰不再是「寫出 HCL」，而是「改 dev 時會不會不小心炸掉 prod？」以及「如何徹底拔掉容易外洩的 Service Account JSON 金鑰」。這一課用 3 組實戰演練帶你建立生產級 IaC 防線。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
           <span class="ka-formula__label">核心公式</span>
-          <span>生產級 IaC ＝ 爆炸半徑隔離（Blast Radius）＋ 無靜態金鑰身分驗證（WIF）＋ GitOps PR 審核閉環（Plan → Review → Apply）</span>
+          <span>生產級 IaC ＝ 爆炸半徑隔離（Blast Radius）＋ 無靜態金鑰身分驗證（WIF）＋ GitOps PR 審核流程（Plan → Review → Apply）</span>
         </div>
 
         <div class="ka-hero__actions">
@@ -202,7 +202,7 @@
               </div>
               <h3><code>tf-plan-ro@project.iam</code></h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                僅授與目標 GCP Project 的 <code>roles/viewer</code> 與 GCS State Bucket 讀取權（另含鎖定權限），就算有人送出惡意 PR 也無法修改任何線上資源。
+                僅授與目標 GCP Project 的 <code>roles/viewer</code>（唯讀檢視），並在 GCS State Bucket 授與 <code>roles/storage.objectViewer</code>（若 Plan 啟用鎖定則需額外搭配 <code>.tflock</code> 寫刪權限，或改跑 <code>plan -lock=false</code>），就算有人送出惡意 PR 也無法修改任何線上資源。
               </p>
             </article>
 
@@ -278,7 +278,7 @@
           service_account: tf-plan-ro@my-app-prod.iam.gserviceaccount.com
       - uses: hashicorp/setup-terraform@v3
       - run: terraform fmt -check -recursive &amp;&amp; terraform init
-      - run: terraform plan -no-color
+      - run: terraform plan -no-color -lock=false <span class="tok-cmt"># 唯讀 Plan 若未開 .tflock 寫刪權限可加 -lock=false；實務亦常以 -out=tfplan 保存計畫檔</span>
 
   <span class="tok-type">apply</span>:
     if: github.ref == 'refs/heads/main' &amp;&amp; github.event_name == 'push'
@@ -291,7 +291,7 @@
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: tf-apply-rw@my-app-prod.iam.gserviceaccount.com
       - uses: hashicorp/setup-terraform@v3
-      - run: terraform init &amp;&amp; terraform apply -auto-approve</code></pre>
+      - run: terraform init &amp;&amp; terraform apply -auto-approve <span class="tok-cmt"># 實務可套用經 PR 核准的 tfplan Artifact 確保變更一致</span></code></pre>
                 </div>
               </div>
             </div>

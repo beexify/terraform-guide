@@ -8,9 +8,9 @@
 
 ## 已上線互動課程（GCP `hashicorp/google ~> 6.0`）
 
-1. **01 核心原理與全景入門**（`topics/terraform-fundamentals/`）：宣告式 vs 命令式模擬、4 層核心架構、Init/Plan/Apply/Destroy 動畫、Plan Diff 符號診斷。
+1. **01 核心原理與全景入門**（`topics/terraform-fundamentals/`）：宣告式 vs 命令式模擬、5 層核心架構、Init/Plan/Apply/Destroy 動畫、Plan Diff 符號診斷。
 2. **02 State 狀態機制、Remote Backend 與漂移治理**（`topics/state-and-backends/`）：三方比對與 Drift 沙盒、GCS 原生鎖定（`.tflock`）併發動畫、現代 `import`/`moved`/`removed` 手術工具箱。
-3. **03 HCL 語法、DAG 依賴圖與模組化設計**（`topics/hcl-and-modules/`）：DAG 並行播放器、`count` 索引位移災難 vs `for_each` 實測室、`lifecycle` 與 GCP VPC Module 封裝。
+3. **03 HCL 語法、DAG 依賴圖與模組化設計**（`topics/hcl-and-modules/`）：DAG 平行播放器、`count` 索引位移災難 vs `for_each` 實測室、`lifecycle` 與 GCP VPC Module 封裝。
 4. **04 多環境架構、安全權限與生產 CI/CD 實戰**（`topics/production-workflows/`）：多環境選型、GitHub Actions + GCP WIF 無靜態金鑰管線動畫、Blast Radius 切分與 Production Readiness 檢核表。
 
 ## 本機預覽

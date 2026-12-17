@@ -6,7 +6,7 @@
   <title>Terraform Interactive Guide · Terraform 基礎設施即程式碼互動圖解（GCP 實戰）</title>
   <meta
     name="description"
-    content="以 GCP 實戰場景、互動圖解與故障模擬打造的 Terraform 基礎設施即程式碼（IaC）靜態知識庫。"
+    content="以 GCP 實戰情境、互動圖解與故障模擬打造的 Terraform 基礎設施即程式碼（IaC）靜態知識庫。"
   />
   <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,7 +27,7 @@
         <span class="ka-eyebrow">Infrastructure as Code · GCP Edition</span>
         <h1>Terraform 基礎設施即程式碼互動圖解</h1>
         <p class="ka-lead">
-          以 <strong>GCP（VPC / GCE / GCS / GKE / Cloud SQL / WIF）</strong> 為主軸，透過第一性原理圖解、State 漂移沙盒與 CI/CD 故障劇本動畫，從 <code>HCL</code> 宣告式藍圖、<code>GCS Remote Backend</code> 鎖定、<code>DAG</code> 依賴圖到零靜態金鑰的生產級交付閉環一次掌握。
+          以 <strong>GCP（VPC / GCE / GCS / GKE / Cloud SQL / WIF）</strong> 為主軸，透過第一性原理圖解、State 漂移沙盒與 CI/CD 故障劇本動畫，從 <code>HCL</code> 宣告式藍圖、<code>GCS Remote Backend</code> 鎖定、<code>DAG</code> 依賴圖到零靜態金鑰的生產級交付流程一次掌握。
         </p>
         <div class="ka-hero__actions">
           <a class="ka-btn ka-btn--primary" href="./topics/terraform-fundamentals/index.html">從第 1 課開始 →</a>
@@ -164,22 +164,22 @@
         }
         if (kind === 'dag-graph') {
           return (
-            '<svg viewBox="0 0 420 215" width="100%" role="img" aria-label="Terraform DAG 依賴圖自動並行 Wave 示意圖">' +
+            '<svg viewBox="0 0 420 215" width="100%" role="img" aria-label="Terraform DAG 依賴圖自動平行 Wave 示意圖">' +
               '<rect x="14" y="20" width="392" height="42" rx="7" fill="var(--ka-accent-soft)" stroke="var(--ka-accent-border)" stroke-width="1.5"/>' +
               '<text x="210" y="45" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ka-accent)">Wave 1 · google_compute_network.vpc</text>' +
 
               '<path d="M120 62 L80 86 M210 62 L210 86 M300 62 L340 86" stroke="var(--ka-border-strong)" stroke-width="1.5" fill="none"/>' +
 
               '<rect x="14" y="88" width="122" height="46" rx="6" fill="var(--ka-info-soft)" stroke="var(--ka-info-border)"/>' +
-              '<text x="75" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 並行</text>' +
+              '<text x="75" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 平行</text>' +
               '<text x="75" y="124" text-anchor="middle" font-size="9" fill="var(--ka-ink)">subnet_app</text>' +
 
               '<rect x="149" y="88" width="122" height="46" rx="6" fill="var(--ka-info-soft)" stroke="var(--ka-info-border)"/>' +
-              '<text x="210" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 並行</text>' +
+              '<text x="210" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 平行</text>' +
               '<text x="210" y="124" text-anchor="middle" font-size="9" fill="var(--ka-ink)">subnet_db</text>' +
 
               '<rect x="284" y="88" width="122" height="46" rx="6" fill="var(--ka-info-soft)" stroke="var(--ka-info-border)"/>' +
-              '<text x="345" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 並行</text>' +
+              '<text x="345" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 平行</text>' +
               '<text x="345" y="124" text-anchor="middle" font-size="9" fill="var(--ka-ink)">fw_https</text>' +
 
               '<path d="M75 134 L125 156 M210 134 L295 156" stroke="var(--ka-border-strong)" stroke-width="1.5" fill="none"/>' +

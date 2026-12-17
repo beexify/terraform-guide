@@ -252,7 +252,7 @@
           <div class="ka-callout ka-callout--tip" style="margin-top:1rem;">
             <div class="ka-callout__title">GCP 小優勢：GCS 原生支援強一致性鎖定，不需額外架設資料庫</div>
             <p>
-              早期 AWS S3 Backend 必須額外搭配一張 DynamoDB 資料表才能實現鎖定（Terraform 1.10+ 才支援 S3 <code>use_lockfile</code>）；而 <strong>Google Cloud Storage（GCS）</strong> 憑藉物件寫入的強一致性與 Preconditions 機制，開箱即直接在同一個 Bucket 產生 <code>&lt;prefix&gt;/default.tflock</code> 完成原子鎖定，設定更精簡！
+              早期 AWS S3 Backend 必須額外搭配一張 DynamoDB 資料表才能達成鎖定（Terraform 1.10+ 才支援 S3 <code>use_lockfile</code>）；而 <strong>Google Cloud Storage（GCS）</strong> 憑藉物件寫入的強一致性與 Preconditions 機制，開箱即直接在同一個 Bucket 產生 <code>&lt;prefix&gt;/default.tflock</code> 完成原子鎖定，設定更精簡！
             </p>
           </div>
         </section>
@@ -310,7 +310,7 @@
   uniform_bucket_level_access = <span class="tok-num">true</span>
   public_access_prevention    = <span class="tok-str">"enforced"</span>
 
-  <span class="tok-cmt"># 1. 必開 Versioning：誤操作 State 時能還原任意歷史版本</span>
+  <span class="tok-cmt"># 1. 必開 Versioning：誤操作 State 時能復原任意歷史版本</span>
   versioning {
     enabled = <span class="tok-num">true</span>
   }
@@ -345,7 +345,7 @@
             <span class="ka-eyebrow">05 / Modern State Surgery</span>
             <h2 id="heading-state-surgery">現代 State 手術工具箱：優先用宣告式區塊取代直接改帳本</h2>
             <p>
-              過去重構或納管資源常要工程師在終端機直接敲危險的 <code>terraform state mv/rm</code>（沒有 PR 紀錄也沒有 Plan 預覽）。現代 Terraform（1.5+）已經全面支援寫進 Git 的宣告式手術區塊。選擇常見情境查看最佳解：
+              過去重構或納管資源常要工程師在終端機直接敲危險的 <code>terraform state mv/rm</code>（沒有 PR 紀錄也沒有 Plan 預覽）。現代 Terraform（1.1+ ～ 1.7+）已經全面支援寫進 Git 的宣告式手術區塊。選擇常見情境查看最佳解：
             </p>
           </div>
 
@@ -409,7 +409,7 @@
           <div class="ka-section-head">
             <span class="ka-eyebrow">06 / State Security &amp; Governance</span>
             <h2 id="heading-state-security">State 資安防線與工程操作禁忌</h2>
-            <p>記住以下四條防線，就能大幅降低生產環境 State 外洩或損毀的風險。</p>
+            <p>記住以下四條防線，就能大幅降低生產環境 State 外洩或毀損的風險。</p>
           </div>
 
           <div class="ka-table-wrap">
@@ -425,11 +425,11 @@
                 <tr>
                   <td><strong>儲存位置與版控</strong></td>
                   <td>統一放進專用 GCP Project 的 GCS Remote Backend，並於 <code>.gitignore</code> 排除 <code>*.tfstate*</code></td>
-                  <td>把 <code>terraform.tfstate</code> 提交進 Git 倉庫或傳到聊天室</td>
+                  <td>把 <code>terraform.tfstate</code> 提交進 Git Repository 或傳到聊天室</td>
                 </tr>
                 <tr>
                   <td><strong>IAM 最小權限</strong></td>
-                  <td>Plan 角色僅授與 Bucket <code>objectViewer</code>（或受限 prefix 鎖權）；Apply 角色才給 <code>objectAdmin</code></td>
+                  <td>Plan 角色對目標專案僅授與 <code>roles/viewer</code>，對 State Bucket 採 <code>objectViewer</code>（搭配 <code>plan -lock=false</code>）或限 <code>.tflock</code> 鎖定權限；Apply 角色才給 <code>objectAdmin</code></td>
                   <td>讓所有開發者本機帳號都直接擁有 Production State Bucket 的寫入與刪除權限</td>
                 </tr>
                 <tr>
