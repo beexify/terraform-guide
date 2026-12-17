@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-ka-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terraform 核心原理與全景入門 · Terraform Interactive Guide</title>
+  <meta
+    name="description"
+    content="從 ClickOps 痛點出發，透過宣告式 vs 命令式模擬、Core 與 Google Provider 4 層架構、Init/Plan/Apply 動畫與 Plan Diff 診斷，建立 Terraform 核心心智模型。"
+  />
+  <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="https://beexify.github.io/framework/v1/framework.css" />
+  <link rel="stylesheet" href="../../shared/terraform.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-ka-base="../.." data-ka-page="terraform-fundamentals">
+  <div id="ka-header-mount"></div>
+
+  <main>
+    <section class="ka-hero">
+      <div class="ka-container">
+        <div class="ka-meta-row">
+          <span class="ka-tag ka-tag--accent">第 1 課 · 核心原理</span>
+          <span class="ka-tag">約 12 分鐘互動圖解</span>
+          <span class="ka-tag ka-tag--info">GCP · hashicorp/google ~&gt; 6.0</span>
+        </div>
+        <h1>Terraform 核心原理與全景入門</h1>
+        <div class="ka-hero__subtitle">宣告式 IaC、Core × Google Provider 架構與 Init / Plan / Apply 調解循環</div>
+        <p class="ka-lead">
+          當團隊靠人工在 GCP Console 點擊滑鼠（ClickOps）建立 VPC、Firewall 與 GCE 主機時，開發環境與正式環境很快就會出現無法追查的差異。這一課透過 4 組互動實驗，帶你從底層看懂 Terraform 如何把基礎設施變成可版控、可預覽、可重複驗證的程式碼。
+        </p>
+
+        <div class="ka-formula" style="margin-top:1.25rem;">
+          <span class="ka-formula__label">核心公式</span>
+          <span>Terraform 本質 ＝ 宣告式 HCL 藍圖（Desired）＋ State 帳本映射（Recorded）＋ Provider API 調解引擎（Reconcile）</span>
+        </div>
+
+        <div class="ka-hero__actions">
+          <a class="ka-btn ka-btn--primary" href="#sec-workflow">觀看核心工作流動畫 ↓</a>
+          <a class="ka-btn" href="#sec-plan-diff">診斷 Plan Diff 變更符號</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="ka-container ka-page-layout">
+      <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
+        <div class="ka-toc__title">章節目錄</div>
+        <ul class="ka-toc__list">
+          <li><a class="ka-toc__link is-active" href="#sec-why">01 為什麼需要 IaC</a></li>
+          <li><a class="ka-toc__link" href="#sec-arch">02 核心 4 層架構</a></li>
+          <li><a class="ka-toc__link" href="#sec-workflow">03 核心工作流動畫</a></li>
+          <li><a class="ka-toc__link" href="#sec-plan-diff">04 Plan 符號診斷</a></li>
+          <li><a class="ka-toc__link" href="#sec-first-gcp">05 第一份 GCP 設定</a></li>
+          <li><a class="ka-toc__link" href="#sec-pitfalls">06 初學常見誤區</a></li>
+        </ul>
+      </aside>
+
+      <div class="ka-content-col">
+        <!-- ================================================================
+             01. Why IaC? Declarative vs Imperative Simulator
+             ================================================================ -->
+        <section id="sec-why" aria-labelledby="heading-why">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">01 / Why Infrastructure as Code</span>
+            <h2 id="heading-why">告別 ClickOps：宣告式（Declarative）vs 命令式（Imperative）</h2>
+            <p>
+              寫一串 <code>gcloud</code> Bash 腳本也算自動化，為什麼工程團隊仍要導入 Terraform？關鍵差別在於<strong>「告訴系統每一步怎麼做」</strong>與<strong>「宣告最後應該長什麼樣子，由引擎自動算 Diff」</strong>。
+            </p>
+          </div>
+
+          <div class="ka-grid-2" style="margin-bottom:1.1rem;">
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.5rem;">
+                <span class="ka-tag ka-tag--danger">ClickOps 四大痛點</span>
+              </div>
+              <h3>人工點擊 Console 的隱形技術債</h3>
+              <p style="color:var(--ka-ink-2);font-size:0.92rem;">
+                無法進行 Code Review、沒有 Git 變更歷史、測試機與正式機參數漸漸漂移（Environment Drift），甚至因為不小心多開了一條 <code>0.0.0.0/0</code> 防火牆規則卻沒人知道誰改的。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.5rem;">
+                <span class="ka-tag ka-tag--ok">IaC 核心收益</span>
+              </div>
+              <h3>把雲端資源納進 Git 開發流程</h3>
+              <p style="color:var(--ka-ink-2);font-size:0.92rem;">
+                每一次基礎設施異動都要先發 Pull Request、透過 <code>terraform plan</code> 預覽異動影響、經團隊 Review 才合併套用，並且能在新 GCP Project 一鍵重建整套相同拓撲。
+              </p>
+            </article>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-toolbar">
+              <strong style="font-size:0.92rem;">互動實驗 1：切換 4 種 GCP 維運情境，比較命令式腳本 vs 宣告式 HCL</strong>
+              <div class="ka-segmented" id="tf-paradigm-group" role="group" aria-label="IaC 情境切換">
+                <button type="button" class="ka-segmented__btn is-active" data-paradigm="first">1. 首次部署 VM</button>
+                <button type="button" class="ka-segmented__btn" data-paradigm="rerun">2. 重複執行（冪等性）</button>
+                <button type="button" class="ka-segmented__btn" data-paradigm="upgrade">3. 升級 GCE 規格</button>
+                <button type="button" class="ka-segmented__btn" data-paradigm="cleanup">4. 刪除過時規則</button>
+              </div>
+            </div>
+
+            <div class="ka-callout ka-callout--info" aria-live="polite">
+              <div class="ka-callout__title" id="tf-para-scenario-title">情境解讀</div>
+              <p id="tf-para-scenario-desc"></p>
+            </div>
+
+            <div class="tf-compare-grid">
+              <div class="tf-compare-col">
+                <div class="tf-compare-col__head">
+                  <h3 class="tf-compare-col__title">命令式：gcloud CLI 腳本</h3>
+                  <span class="ka-tag" id="tf-para-imp-badge">Imperative</span>
+                </div>
+                <div class="tf-terminal">
+                  <div class="tf-terminal__bar">
+                    <span>deploy.sh</span>
+                    <span>一步一步下命令</span>
+                  </div>
+                  <div class="tf-terminal__body" id="tf-para-imp-code"></div>
+                </div>
+                <div class="tf-compare-result" id="tf-para-imp-result"></div>
+              </div>
+
+              <div class="tf-compare-col">
+                <div class="tf-compare-col__head">
+                  <h3 class="tf-compare-col__title">宣告式：Terraform HCL</h3>
+                  <span class="ka-tag" id="tf-para-dec-badge">Declarative</span>
+                </div>
+                <div class="tf-terminal">
+                  <div class="tf-terminal__bar">
+                    <span>main.tf</span>
+                    <span>描述期望最終狀態</span>
+                  </div>
+                  <div class="tf-terminal__body" id="tf-para-dec-code"></div>
+                </div>
+                <div class="tf-compare-result" id="tf-para-dec-result"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             02. 4-Layer Architecture Stack Inspector
+             ================================================================ -->
+        <section id="sec-arch" aria-labelledby="heading-arch">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">02 / Architecture &amp; Providers</span>
+            <h2 id="heading-arch">Terraform 4 層核心架構：Core 如何驅動 GCP API？</h2>
+            <p>
+              Terraform 本身（<code>terraform</code> 二進位執行檔）其實不認識任何雲端資源。所有 GCP、Kubernetes 或 Cloudflare 的資源邏輯，都封裝在可獨立版本更新的 <strong>Provider Plugin</strong> 裡。點擊左側任一層查看詳細職責。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-toolbar">
+              <strong style="font-size:0.9rem;">架構焦點篩選</strong>
+              <div class="ka-segmented" id="tf-arch-filter-group" role="group" aria-label="架構層篩選">
+                <button type="button" class="ka-segmented__btn is-active" data-arch-filter="all">全覽 5 層</button>
+                <button type="button" class="ka-segmented__btn" data-arch-filter="control">控制面（HCL / Core / Provider）</button>
+                <button type="button" class="ka-segmented__btn" data-arch-filter="state">狀態與雲端（State / GCP）</button>
+              </div>
+            </div>
+
+            <div class="tf-arch-grid">
+              <div class="tf-arch-stack" id="tf-arch-stack">
+                <button type="button" class="tf-arch-layer is-active" data-arch-layer="hcl" data-arch-group="control" aria-pressed="true">
+                  <span class="tf-arch-layer__main">
+                    <span class="tf-arch-layer__title">1. HCL Configuration（.tf 藍圖檔）</span>
+                    <span class="tf-arch-layer__sub">versions.tf · main.tf · variables.tf · outputs.tf</span>
+                  </span>
+                  <span class="ka-tag ka-tag--accent">Desired State</span>
+                </button>
+
+                <button type="button" class="tf-arch-layer" data-arch-layer="core" data-arch-group="control" aria-pressed="false">
+                  <span class="tf-arch-layer__main">
+                    <span class="tf-arch-layer__title">2. Terraform Core（主執行引擎）</span>
+                    <span class="tf-arch-layer__sub">解析 HCL、建立 DAG 依賴圖、計算 Diff Plan</span>
+                  </span>
+                  <span class="ka-tag ka-tag--info">Go Binary</span>
+                </button>
+
+                <button type="button" class="tf-arch-layer" data-arch-layer="provider" data-arch-group="control" aria-pressed="false">
+                  <span class="tf-arch-layer__main">
+                    <span class="tf-arch-layer__title">3. Provider Plugin（hashicorp/google）</span>
+                    <span class="tf-arch-layer__sub">透過 gRPC 與 Core 通訊 · 受 .terraform.lock.hcl 鎖版</span>
+                  </span>
+                  <span class="ka-tag ka-tag--accent">gRPC Plugin</span>
+                </button>
+
+                <button type="button" class="tf-arch-layer" data-arch-layer="state" data-arch-group="state" aria-pressed="false">
+                  <span class="tf-arch-layer__main">
+                    <span class="tf-arch-layer__title">4. State Ledger（terraform.tfstate）</span>
+                    <span class="tf-arch-layer__sub">記錄 HCL 邏輯名稱與 GCP Resource ID 的對應帳本</span>
+                  </span>
+                  <span class="ka-tag ka-tag--warn">Recorded State</span>
+                </button>
+
+                <button type="button" class="tf-arch-layer" data-arch-layer="gcp" data-arch-group="state" aria-pressed="false">
+                  <span class="tf-arch-layer__main">
+                    <span class="tf-arch-layer__title">5. GCP Cloud APIs（雲端實況）</span>
+                    <span class="tf-arch-layer__sub">Compute Engine · Cloud Storage · GKE · Cloud SQL</span>
+                  </span>
+                  <span class="ka-tag ka-tag--ok">Actual Infra</span>
+                </button>
+              </div>
+
+              <aside class="tf-inspector" id="tf-arch-inspector" aria-live="polite">
+                <div>
+                  <div class="tf-inspector__head">
+                    <span class="tf-inspector__title" id="tf-arch-title">HCL Configuration</span>
+                    <span class="ka-tag ka-tag--accent" id="tf-arch-badge">藍圖層</span>
+                  </div>
+                  <p class="tf-inspector__desc" id="tf-arch-desc"></p>
+                </div>
+
+                <div>
+                  <div class="tf-inspector__meta" style="margin-bottom:0.75rem;">
+                    <div class="tf-meta-box">
+                      <span>通訊協議 / 格式</span>
+                      <strong id="tf-arch-proto"></strong>
+                    </div>
+                    <div class="tf-meta-box">
+                      <span>產出或管理的關鍵檔案</span>
+                      <strong id="tf-arch-artifact"></strong>
+                    </div>
+                  </div>
+                  <div class="tf-chips" id="tf-arch-chips"></div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             03. Core Workflow HiDPI Canvas Playback
+             ================================================================ -->
+        <section id="sec-workflow" aria-labelledby="heading-workflow">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">03 / Core Workflow Playback</span>
+            <h2 id="heading-workflow">核心工作流動畫：Init → Plan → Apply → Destroy</h2>
+            <p>
+              使用 Terraform 的黃金節奏永遠是「先看計畫再動手」。按下播放或單步切換，觀察 HCL 程式碼、Plugin 鎖版檔、State 帳本與 GCP 雲端資源在 5 個階段如何連動。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div id="tf-wf-playback"></div>
+
+            <div class="ka-stage">
+              <div class="ka-legend">
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>HCL &amp; Plugin 初始化</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-info)"></span>Terraform Core / Plan</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-warn)"></span>State 帳本更新</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-ok)"></span>GCP 資源就緒</span>
+              </div>
+
+              <div class="ka-canvas-wrap">
+                <canvas id="tf-wf-canvas" height="260" aria-label="Terraform 核心工作流動畫畫布：Write HCL、init、plan、apply、destroy"></canvas>
+              </div>
+
+              <div class="ka-narrative" id="tf-wf-nar-box" aria-live="polite">
+                <div class="ka-narrative__head">
+                  <div class="ka-narrative__title-wrap">
+                    <span class="ka-narrative__step" id="tf-wf-nar-step">STEP 1 / 5</span>
+                    <span class="ka-narrative__title" id="tf-wf-nar-title">步驟標題</span>
+                  </div>
+                  <span class="ka-tag ka-tag--accent" id="tf-wf-nar-badge">1 / 5</span>
+                </div>
+                <p class="ka-narrative__desc" id="tf-wf-nar-desc"></p>
+                <div class="ka-narrative__impact" id="tf-wf-nar-impact"></div>
+              </div>
+
+              <div class="ka-log" id="tf-wf-log" style="margin-top:0.85rem;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             04. Plan Diff Diagnostic
+             ================================================================ -->
+        <section id="sec-plan-diff" aria-labelledby="heading-plan-diff">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">04 / Reading Terraform Plan</span>
+            <h2 id="heading-plan-diff">看懂 Plan 變更符號（<code>+</code> / <code>~</code> / <code>-/+</code> / <code>-</code>）</h2>
+            <p>
+              上線前審查 Pull Request 最重要的動作，就是確認 Plan 輸出究竟是「無痛原地更新」還是會造成停機與資料遺失的「先砍再建（<code>-/+</code>）」。點選下方 5 種真實 GCP 異動親自診斷。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-diff-pills" id="tf-diff-buttons" role="group" aria-label="Plan Diff 情境選擇">
+              <button type="button" class="ka-btn ka-btn--sm is-active" data-diff="create">+ 新增 GCS Bucket</button>
+              <button type="button" class="ka-btn ka-btn--sm" data-diff="update">~ 原地更新 GCE Labels</button>
+              <button type="button" class="ka-btn ka-btn--sm" data-diff="replace">-/+ 更改 GCE Zone（強制重建）</button>
+              <button type="button" class="ka-btn ka-btn--sm" data-diff="cbd">+/- 先建後砍 (create_before_destroy)</button>
+              <button type="button" class="ka-btn ka-btn--sm" data-diff="destroy">- 刪除 Firewall 規則</button>
+            </div>
+
+            <div class="tf-diff-detail" aria-live="polite">
+              <div class="tf-terminal">
+                <div class="tf-terminal__bar">
+                  <span>$ terraform plan</span>
+                  <span id="tf-diff-summary-line">Plan: 1 to add, 0 to change, 0 to destroy.</span>
+                </div>
+                <div class="tf-terminal__body" id="tf-diff-code"></div>
+              </div>
+
+              <div class="tf-diff-aside">
+                <div class="tf-compare-col__head">
+                  <h4 id="tf-diff-title">+ 新增資源</h4>
+                  <span class="ka-tag" id="tf-diff-risk-tag">低風險</span>
+                </div>
+                <p id="tf-diff-explain"></p>
+                <div class="ka-inset" style="font-size:0.84rem;color:var(--ka-ink-2);">
+                  <strong style="display:block;color:var(--ka-ink);margin-bottom:0.2rem;">工程實務建議</strong>
+                  <span id="tf-diff-advice"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ka-table-wrap" style="margin-top:1rem;">
+            <table class="ka-table">
+              <thead>
+                <tr>
+                  <th>Plan 符號</th>
+                  <th>意義</th>
+                  <th>對線上服務影響</th>
+                  <th>GCP 常見觸發欄位範例</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>+</code></td>
+                  <td><strong>Create</strong>（新建資源）</td>
+                  <td>通常無停機，注意雲端 API 配額與名稱唯一性</td>
+                  <td>新建 <code>google_storage_bucket</code>（全域不可重複）</td>
+                </tr>
+                <tr>
+                  <td><code>~</code></td>
+                  <td><strong>Update in-place</strong>（原地更新）</td>
+                  <td>多數可平滑套用（仍需注意 Firewall 瞬間規則切換）</td>
+                  <td>GCE <code>labels</code>、<code>description</code>、Firewall <code>source_ranges</code></td>
+                </tr>
+                <tr>
+                  <td><code>-/+</code></td>
+                  <td><strong>Destroy and Replace</strong>（先刪再建）</td>
+                  <td><strong>高風險中斷！</strong>舊資源先毀損才建新資源，可能掉資料或斷線</td>
+                  <td>更改 GCE <code>zone</code> / <code>machine_type</code>（無 allow_stopping_for_update 時）或開機映像檔</td>
+                </tr>
+                <tr>
+                  <td><code>+/-</code></td>
+                  <td><strong>Create before Destroy</strong>（先建後刪）</td>
+                  <td>停機時間最短，但需注意資源名稱不可衝突</td>
+                  <td>搭配 <code>lifecycle { create_before_destroy = true }</code> 與隨機名稱前綴</td>
+                </tr>
+                <tr>
+                  <td><code>-</code></td>
+                  <td><strong>Destroy</strong>（刪除資源）</td>
+                  <td>不可逆破壞，雲端實體與內部資料可能永久遺失</td>
+                  <td>刪除 Cloud SQL、GCS Bucket 或 Firewall 規則</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             05. First Runnable GCP Config
+             ================================================================ -->
+        <section id="sec-first-gcp" aria-labelledby="heading-first-gcp">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">05 / First GCP Configuration</span>
+            <h2 id="heading-first-gcp">第一份可執行的 GCP 基礎設施設定檔</h2>
+            <p>
+              在一個乾淨資料夾放入以下三個檔案（<code>versions.tf</code>、<code>main.tf</code>、<code>outputs.tf</code>），就能用 Terraform <code>&gt;= 1.9</code> 與 <code>hashicorp/google ~&gt; 6.0</code> 在 GCP 建立獨立 VPC、Subnet 與安全設定完善的 GCS Bucket。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="ka-tabs" data-ka-tabs role="tablist" aria-label="GCP 入門檔案切換">
+              <button type="button" class="ka-tab is-active" data-ka-tab="tf-l1-versions" aria-controls="tf-l1-versions" role="tab">versions.tf（鎖定版本）</button>
+              <button type="button" class="ka-tab" data-ka-tab="tf-l1-main" aria-controls="tf-l1-main" role="tab">main.tf（VPC + Subnet + GCS）</button>
+              <button type="button" class="ka-tab" data-ka-tab="tf-l1-outputs" aria-controls="tf-l1-outputs" role="tab">outputs.tf（輸出與執行指令）</button>
+            </div>
+
+            <div id="tf-l1-versions" class="tf-tab-panel" role="tabpanel">
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">versions.tf</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">terraform</span> {
+  required_version = <span class="tok-str">"&gt;= 1.9.0"</span>
+
+  required_providers {
+    google = {
+      source  = <span class="tok-str">"hashicorp/google"</span>
+      version = <span class="tok-str">"~&gt; 6.0"</span>
+    }
+  }
+}
+
+<span class="tok-kw">provider</span> <span class="tok-str">"google"</span> {
+  project = var.project_id
+  region  = <span class="tok-str">"asia-east1"</span> <span class="tok-cmt"># 台灣彰濱機房</span>
+}
+
+<span class="tok-kw">variable</span> <span class="tok-str">"project_id"</span> {
+  type        = string
+  description = <span class="tok-str">"GCP 目標專案 ID"</span>
+}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="tf-l1-main" class="tf-tab-panel" role="tabpanel" hidden>
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">main.tf</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-cmt"># 1. 建立自訂模式 VPC（不自動在每個 Region 亂建預設 Subnet）</span>
+<span class="tok-kw">resource</span> <span class="tok-type">"google_compute_network"</span> <span class="tok-str">"app_vpc"</span> {
+  name                    = <span class="tok-str">"app-prod-vpc"</span>
+  auto_create_subnetworks = <span class="tok-num">false</span>
+}
+
+<span class="tok-cmt"># 2. 隱式引用 app_vpc.id，自動在 VPC 之後建立 asia-east1 子網路</span>
+<span class="tok-kw">resource</span> <span class="tok-type">"google_compute_subnetwork"</span> <span class="tok-str">"web_subnet"</span> {
+  name                     = <span class="tok-str">"web-asia-east1"</span>
+  ip_cidr_range            = <span class="tok-str">"10.20.1.0/24"</span>
+  region                   = <span class="tok-str">"asia-east1"</span>
+  network                  = google_compute_network.app_vpc.id
+  private_ip_google_access = <span class="tok-num">true</span>
+}
+
+<span class="tok-cmt"># 3. 建立封鎖公開存取的 GCS Bucket</span>
+<span class="tok-kw">resource</span> <span class="tok-type">"google_storage_bucket"</span> <span class="tok-str">"assets"</span> {
+  name                        = <span class="tok-str">"${var.project_id}-app-assets"</span>
+  location                    = <span class="tok-str">"ASIA-EAST1"</span>
+  uniform_bucket_level_access = <span class="tok-num">true</span>
+  public_access_prevention    = <span class="tok-str">"enforced"</span>
+}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="tf-l1-outputs" class="tf-tab-panel" role="tabpanel" hidden>
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">outputs.tf &amp; 終端機執行順序</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">output</span> <span class="tok-str">"vpc_self_link"</span> {
+  description = <span class="tok-str">"新建 VPC 的完整資源識別路徑"</span>
+  value       = google_compute_network.app_vpc.self_link
+}
+
+<span class="tok-kw">output</span> <span class="tok-str">"bucket_url"</span> {
+  value = google_storage_bucket.assets.url
+}
+
+<span class="tok-cmt"># 終端機執行流程：</span>
+<span class="tok-cmt"># $ gcloud auth application-default login</span>
+<span class="tok-cmt"># $ terraform init</span>
+<span class="tok-cmt"># $ terraform plan -var="project_id=my-gcp-demo-01"</span>
+<span class="tok-cmt"># $ terraform apply -var="project_id=my-gcp-demo-01"</span></code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             06. Common Misconceptions
+             ================================================================ -->
+        <section id="sec-pitfalls" aria-labelledby="heading-pitfalls">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">06 / Practical Misconceptions</span>
+            <h2 id="heading-pitfalls">初學常見四大誤區檢核</h2>
+            <p>點擊展開，釐清 Terraform 與組態管理工具、版本鎖檔、資料備份與授權分支的邊界。</p>
+          </div>
+
+          <div>
+            <details class="ka-accordion" open>
+              <summary>1. Terraform 跟 Ansible / Chef 有什麼不同？需要二選一嗎？</summary>
+              <div class="ka-accordion__body">
+                <p>
+                  兩者定位互補而非互斥：<strong>Terraform 擅長 Infrastructure Provisioning（開好網路、VM、GKE、Cloud SQL 等雲端資源）</strong>並追求不可變基礎設施（Immutable Infrastructure）；<strong>Ansible 擅長 Configuration Management（登入既有主機設定作業系統服務、部署檔案）</strong>。現代容器與雲原生架構中，多半由 Terraform 建置 GKE 與 VPC，應用程式則打包成容器映像檔部署（詳見同站 Containers 與 Kubernetes 指南）。
+                </p>
+              </div>
+            </details>
+
+            <details class="ka-accordion">
+              <summary>2. .terraform.lock.hcl 與 .terraform/ 資料夾哪一個應該放進 Git？</summary>
+              <div class="ka-accordion__body">
+                <p>
+                  <strong><code>.terraform.lock.hcl</code> 一定要放進 Git！</strong>它記錄了 Google Provider 的精確版本與雜湊校驗碼（類似 <code>package-lock.json</code>），能確保每位工程師與 CI/CD 跑出完全一致的結果（跨平台可用 <code>terraform providers lock -platform=linux_amd64 -platform=darwin_arm64</code> 預先產生雜湊）。相反地，<code>.terraform/</code> 資料夾裡面是數百 MB 的二進位執行檔，應列入 <code>.gitignore</code>。
+                </p>
+              </div>
+            </details>
+
+            <details class="ka-accordion">
+              <summary>3. Terraform 執行 destroy 時，會順便幫我備份 Cloud SQL 裡的資料嗎？</summary>
+              <div class="ka-accordion__body">
+                <p>
+                  <strong>不會！</strong>Terraform 管理的是基礎設施的「外殼與組態」，它並不會幫你執行 <code>pg_dump</code>。若在 HCL 中刪除了 Cloud SQL 或帶有資料的 GCS Bucket，<code>apply</code> 時預設會直接呼叫 GCP API 摧毀資源。正式環境務必為資料庫與重要 Bucket 加上 <code>lifecycle { prevent_destroy = true }</code>、<code>deletion_protection = true</code>，並設定 GCP 原生自動備份機制。
+                </p>
+              </div>
+            </details>
+
+            <details class="ka-accordion">
+              <summary>4. 聽說有 OpenTofu，學 Terraform 會不會白學？</summary>
+              <div class="ka-accordion__body">
+                <p>
+                  完全不會。OpenTofu 是從 Terraform 1.5 分支出的 CNCF 開源版本（採用 MPL-2.0 授權），與 Terraform 共用幾乎相同的 HCL 語法、Provider 生態系與 State 核心模型。你在本知識庫學到的宣告式原理、State 鎖定、DAG、<code>for_each</code>、Module 與 WIF CI/CD 架構，在 Terraform 與 OpenTofu 之間幾乎 100% 通用。
+                </p>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="ka-pager-mount"></div>
+  <div id="ka-footer-mount"></div>
+
+  <script src="../../data/topics.js"></script>
+  <script src="../../site.config.js"></script>
+  <script src="https://beexify.github.io/framework/v1/registry.js"></script>
+  <script src="https://beexify.github.io/framework/v1/ka.js"></script>
+  <script src="./simulator.js"></script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-ka-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>State 狀態機制、Remote Backend 與漂移治理 · Terraform Interactive Guide</title>
+  <meta
+    name="description"
+    content="透過三方比對 Drift 沙盒、GCS 原生 .tflock 鎖定併發動畫與現代 import/moved/removed 手術工具箱，掌握 Terraform 團隊協作核心。"
+  />
+  <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="https://beexify.github.io/framework/v1/framework.css" />
+  <link rel="stylesheet" href="../../shared/terraform.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-ka-base="../.." data-ka-page="state-and-backends">
+  <div id="ka-header-mount"></div>
+
+  <main>
+    <section class="ka-hero">
+      <div class="ka-container">
+        <div class="ka-meta-row">
+          <span class="ka-tag ka-tag--accent">第 2 課 · State 與協作</span>
+          <span class="ka-tag">約 14 分鐘互動圖解</span>
+          <span class="ka-tag ka-tag--info">GCS Backend &amp; Drift</span>
+        </div>
+        <h1>State 狀態機制、Remote Backend 與漂移治理</h1>
+        <div class="ka-hero__subtitle">Config × State × GCP 實況三方比對、GCS 原生鎖定（.tflock）與零停機重構</div>
+        <p class="ka-lead">
+          <code>terraform.tfstate</code> 是整個 Terraform 最關鍵、也最容易出事故的元件。如果 State 遺失或兩人同時覆寫，Terraform 就會對線上資源失去記憶。這一課帶你透過三方沙盒與 GCS 鎖定動畫，看懂 State 的真實運作與安全治理方法。
+        </p>
+
+        <div class="ka-formula" style="margin-top:1.25rem;">
+          <span class="ka-formula__label">核心公式</span>
+          <span>Plan 執行計畫 ＝ Diff( 期望組態 Config (.tf) , 經 Refresh 校準後的 State 帳本 )</span>
+        </div>
+
+        <div class="ka-hero__actions">
+          <a class="ka-btn ka-btn--primary" href="#sec-three-way">操作三方狀態 Drift 沙盒 ↓</a>
+          <a class="ka-btn" href="#sec-gcs-lock">觀看 GCS 併發鎖定動畫</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="ka-container ka-page-layout">
+      <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
+        <div class="ka-toc__title">章節目錄</div>
+        <ul class="ka-toc__list">
+          <li><a class="ka-toc__link is-active" href="#sec-why-state">01 為什麼需要 State</a></li>
+          <li><a class="ka-toc__link" href="#sec-three-way">02 三方比對與 Drift 沙盒</a></li>
+          <li><a class="ka-toc__link" href="#sec-gcs-lock">03 GCS Remote Backend 鎖定</a></li>
+          <li><a class="ka-toc__link" href="#sec-gcs-setup">04 GCS Backend 設定與 Bootstrap</a></li>
+          <li><a class="ka-toc__link" href="#sec-state-surgery">05 現代 State 手術工具箱</a></li>
+          <li><a class="ka-toc__link" href="#sec-state-security">06 State 資安與操作禁忌</a></li>
+        </ul>
+      </aside>
+
+      <div class="ka-content-col">
+        <!-- ================================================================
+             01. Why State?
+             ================================================================ -->
+        <section id="sec-why-state" aria-labelledby="heading-why-state">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">01 / Purpose of Terraform State</span>
+            <h2 id="heading-why-state">為什麼 Terraform 不能只靠 <code>.tf</code> 檔直接去雲端比對？</h2>
+            <p>
+              HCL 藍圖寫的是「我們想要什麼」，但它不會記錄「當初在 GCP 建出來的實體資源 ID 是什麼」。State 帳本正是連結程式碼與雲端真實世界的唯一橋樑。
+            </p>
+          </div>
+
+          <div class="ka-grid-2">
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--accent">1. 實體資源 ID 映射</span>
+              </div>
+              <h3>邏輯名稱 ↔ GCP Resource ID</h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                將 HCL 裡的 <code>google_compute_instance.api</code> 精確對應到 GCP 上的 <code>projects/demo/zones/asia-east1-a/instances/api-01</code>。若改名或刪除程式碼區塊，才找得到該回收哪台主機。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--info">2. 相依性 Metadata 留存</span>
+              </div>
+              <h3>拆除時知道「先砍誰」</h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                當你從程式碼刪掉整塊資源時，原始碼已不在了；Terraform 必須從 State 保存的 <code>dependencies</code> 陣列判斷拆除順序（例如先刪 Subnet 與 GCE，最後才能刪 VPC）。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--ok">3. 大型基礎設施快取</span>
+              </div>
+              <h3>大幅縮短 Plan 查詢耗時</h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                State 記錄上次已知的所有資源屬性。當專案規模上千個資源時，可搭配 <code>-refresh=false</code> 或針對性檢查，不必每次都從零掃描整個 GCP Project。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--warn">4. 團隊單一真相點</span>
+              </div>
+              <h3>多人協作與 CI/CD 同步</h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                只要把 State 集中在遠端 GCS Bucket（Remote Backend），工程師筆電與 GitHub Actions CI 就能讀取同一份帳本，徹底避免本地端狀態各唱各調。
+              </p>
+            </article>
+          </div>
+
+          <div class="ka-callout ka-callout--danger" style="margin-top:1rem;">
+            <div class="ka-callout__title">資安紅線：<code>terraform.tfstate</code> 絕對不可放進 Git！</div>
+            <p>
+              就算你在 <code>output</code> 或 <code>variable</code> 標記了 <code>sensitive = true</code>，Terraform 仍會將資源屬性（例如 Cloud SQL 密碼、私鑰、API Token）以<strong>明文 JSON</strong> 存進 State 檔案中！務必於 <code>.gitignore</code> 排除 <code>*.tfstate*</code>，並改存於具備 IAM 權限控管與加密的 GCS Bucket。
+            </p>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             02. 3-Way Reconciliation & Drift Sandbox
+             ================================================================ -->
+        <section id="sec-three-way" aria-labelledby="heading-three-way">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">02 / Three-Way Reconciliation &amp; Drift</span>
+            <h2 id="heading-three-way">三方調解沙盒：Config × State × GCP 雲端實況</h2>
+            <p>
+              先選取下方一個事件注入（例如「工程師偷改 GCP Console」或「重構改名」），觀察三方出現什麼落差；接著按下 <strong>「執行 Refresh &amp; Plan」</strong>，看 Terraform 如何偵測漂移（Config Drift）並算準執行計畫。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-btn-row" id="tf-drift-scenarios" role="group" aria-label="注入三方狀態事件">
+              <button type="button" class="ka-btn ka-btn--sm is-active" data-drift="clean">1. 正常同步（Baseline）</button>
+              <button type="button" class="ka-btn ka-btn--sm" data-drift="hcl-change">2. 修改 HCL 規格（升規 e2-standard-2）</button>
+              <button type="button" class="ka-btn ka-btn--sm ka-btn--warn" data-drift="console-drift">3. 工程師手改 Console（Config Drift）</button>
+              <button type="button" class="ka-btn ka-btn--sm ka-btn--danger" data-drift="outband-del">4. Console 誤刪 VM（雲端消失）</button>
+              <button type="button" class="ka-btn ka-btn--sm ka-btn--danger" data-drift="rename">5. 重構資源改名（web → api_v2）</button>
+            </div>
+
+            <div class="tf-sandbox-actions">
+              <label class="tf-toggle-chip" for="tf-moved-toggle">
+                <input type="checkbox" id="tf-moved-toggle" />
+                <span>加上 <code>moved { from = ... to = ... }</code> 區塊（重構情境時防止重建）</span>
+              </label>
+
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+                <button type="button" class="ka-btn ka-btn--primary ka-btn--sm" id="tf-btn-run-plan">▶ 執行 Refresh &amp; Plan</button>
+                <button type="button" class="ka-btn ka-btn--sm" id="tf-btn-reset-drift">↺ 重設基準狀態</button>
+              </div>
+            </div>
+
+            <div class="tf-threeway-grid">
+              <div class="tf-world-card" id="tf-card-hcl">
+                <div class="tf-world-card__head">
+                  <span class="tf-world-card__title">1. HCL Config (.tf)</span>
+                  <span class="ka-tag ka-tag--accent" id="tf-badge-hcl">期望藍圖</span>
+                </div>
+                <div class="tf-world-kv" id="tf-kv-hcl"></div>
+              </div>
+
+              <div class="tf-world-card" id="tf-card-state">
+                <div class="tf-world-card__head">
+                  <span class="tf-world-card__title">2. State (.tfstate)</span>
+                  <span class="ka-tag ka-tag--info" id="tf-badge-state">帳本紀錄</span>
+                </div>
+                <div class="tf-world-kv" id="tf-kv-state"></div>
+              </div>
+
+              <div class="tf-world-card" id="tf-card-gcp">
+                <div class="tf-world-card__head">
+                  <span class="tf-world-card__title">3. GCP 雲端實況</span>
+                  <span class="ka-tag ka-tag--ok" id="tf-badge-gcp">asia-east1-a</span>
+                </div>
+                <div class="tf-world-kv" id="tf-kv-gcp"></div>
+              </div>
+            </div>
+
+            <div class="tf-terminal" style="margin-bottom:0.85rem;">
+              <div class="tf-terminal__bar">
+                <span>$ terraform plan 模擬輸出</span>
+                <span id="tf-drift-plan-status">狀態：待執行 Refresh &amp; Plan</span>
+              </div>
+              <div class="tf-terminal__body" id="tf-drift-plan-output"></div>
+            </div>
+
+            <div class="ka-callout ka-callout--info" id="tf-drift-callout" aria-live="polite">
+              <div class="ka-callout__title" id="tf-drift-callout-title">推演說明</div>
+              <p id="tf-drift-callout-body"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             03. GCS Remote Backend & State Lock Animation
+             ================================================================ -->
+        <section id="sec-gcs-lock" aria-labelledby="heading-gcs-lock">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">03 / Remote Backend &amp; Locking</span>
+            <h2 id="heading-gcs-lock">多人協作必備：GCS Remote Backend 與原生鎖定機制</h2>
+            <p>
+              當兩位工程師或兩條 CI/CD 管線同時執行 <code>terraform apply</code> 時，若沒有 State Lock 保護，後寫入的人會直接覆蓋前者紀錄導致狀態錯亂。切換下方模式，比較 <strong>Local 無鎖碰撞</strong> 與 <strong>GCS 原生 <code>.tflock</code> 鎖定</strong> 的差異。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-toolbar">
+              <strong style="font-size:0.9rem;">切換協作 Backend 模式：</strong>
+              <div class="ka-segmented" id="tf-lock-mode-group" role="group" aria-label="State Backend 鎖定模式切換">
+                <button type="button" class="ka-segmented__btn" data-lock-mode="unsafe">無鎖定（Local / 無鎖碰撞）</button>
+                <button type="button" class="ka-segmented__btn is-active" data-lock-mode="gcs">GCS Remote Backend（.tflock 原生鎖）</button>
+              </div>
+            </div>
+
+            <div id="tf-lock-playback"></div>
+
+            <div class="ka-stage">
+              <div class="ka-legend">
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-ok)"></span>取得鎖定 / 安全寫入</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>GCS Backend + .tflock</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-warn)"></span>等待或重試</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-danger)"></span>鎖定阻擋 / 狀態毀損</span>
+              </div>
+
+              <div class="ka-canvas-wrap">
+                <canvas id="tf-lock-canvas" height="255" aria-label="Terraform 併發寫入與 GCS State Lock 動畫畫布"></canvas>
+              </div>
+
+              <div class="ka-narrative" id="tf-lock-nar-box" aria-live="polite">
+                <div class="ka-narrative__head">
+                  <div class="ka-narrative__title-wrap">
+                    <span class="ka-narrative__step" id="tf-lock-nar-step">STEP 1 / 5</span>
+                    <span class="ka-narrative__title" id="tf-lock-nar-title">步驟標題</span>
+                  </div>
+                  <span class="ka-tag ka-tag--accent" id="tf-lock-nar-badge">1 / 5</span>
+                </div>
+                <p class="ka-narrative__desc" id="tf-lock-nar-desc"></p>
+                <div class="ka-narrative__impact" id="tf-lock-nar-impact"></div>
+              </div>
+
+              <div class="ka-log" id="tf-lock-log" style="margin-top:0.85rem;"></div>
+            </div>
+          </div>
+
+          <div class="ka-callout ka-callout--tip" style="margin-top:1rem;">
+            <div class="ka-callout__title">GCP 小優勢：GCS 原生支援強一致性鎖定，不需額外架設資料庫</div>
+            <p>
+              早期 AWS S3 Backend 必須額外搭配一張 DynamoDB 資料表才能實現鎖定（Terraform 1.10+ 才支援 S3 <code>use_lockfile</code>）；而 <strong>Google Cloud Storage（GCS）</strong> 憑藉物件寫入的強一致性與 Preconditions 機制，開箱即直接在同一個 Bucket 產生 <code>&lt;prefix&gt;/default.tflock</code> 完成原子鎖定，設定更精簡！
+            </p>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             04. GCS Backend Setup & Bootstrap
+             ================================================================ -->
+        <section id="sec-gcs-setup" aria-labelledby="heading-gcs-setup">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">04 / GCS Backend Configuration</span>
+            <h2 id="heading-gcs-setup">GCS Backend 標準設定與 Bootstrap 先有雞還是先有蛋</h2>
+            <p>
+              存放 State 的 GCS Bucket 本身也是 GCP 資源。實務上會透過一個輕量的 <code>bootstrap/</code> 腳本或先開好 Bucket（務必開啟 <strong>Object Versioning</strong> 與 <strong>Uniform Bucket-Level Access</strong>），再讓各業務環境把 State 指向它。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="ka-tabs" data-ka-tabs role="tablist" aria-label="GCS Backend 設定檔切換">
+              <button type="button" class="ka-tab is-active" data-ka-tab="tf-l2-backend" aria-controls="tf-l2-backend" role="tab">backend.tf（業務專案引用）</button>
+              <button type="button" class="ka-tab" data-ka-tab="tf-l2-bootstrap" aria-controls="tf-l2-bootstrap" role="tab">bootstrap/main.tf（建立安全 State Bucket）</button>
+            </div>
+
+            <div id="tf-l2-backend" class="tf-tab-panel" role="tabpanel">
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">envs/prod/backend.tf</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">terraform</span> {
+  required_version = <span class="tok-str">"&gt;= 1.9.0"</span>
+
+  <span class="tok-cmt"># ⚠️ 注意：backend 區塊內部不可使用變數（var.*）！</span>
+  <span class="tok-cmt"># 若多環境共用設定，可透過 -backend-config="prefix=..." 傳入。</span>
+  backend <span class="tok-str">"gcs"</span> {
+    bucket = <span class="tok-str">"my-org-tf-state-prod"</span>
+    prefix = <span class="tok-str">"network/prod"</span> <span class="tok-cmt"># 對應 gs://my-org-tf-state-prod/network/prod/default.tfstate</span>
+  }
+}
+
+<span class="tok-cmt"># 本機有舊 State 想搬上 GCS 時，執行以下指令會自動詢問遷移：</span>
+<span class="tok-cmt"># $ terraform init -migrate-state</span></code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="tf-l2-bootstrap" class="tf-tab-panel" role="tabpanel" hidden>
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">bootstrap/main.tf（State Bucket 必備防線）</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">resource</span> <span class="tok-type">"google_storage_bucket"</span> <span class="tok-str">"tf_state"</span> {
+  name                        = <span class="tok-str">"my-org-tf-state-prod"</span>
+  location                    = <span class="tok-str">"ASIA-EAST1"</span>
+  uniform_bucket_level_access = <span class="tok-num">true</span>
+  public_access_prevention    = <span class="tok-str">"enforced"</span>
+
+  <span class="tok-cmt"># 1. 必開 Versioning：誤操作 State 時能還原任意歷史版本</span>
+  versioning {
+    enabled = <span class="tok-num">true</span>
+  }
+
+  <span class="tok-cmt"># 2. 自動清理過於老舊的歷史版本（保留最近 30 天 / 最多 20 版）</span>
+  lifecycle_rule {
+    condition {
+      num_newer_versions = <span class="tok-num">20</span>
+      days_since_noncurrent_time = <span class="tok-num">30</span>
+    }
+    action {
+      type = <span class="tok-str">"Delete"</span>
+    }
+  }
+
+  <span class="tok-cmt"># 3. 絕對防止任何人執行 destroy 毀掉整個團隊的帳本</span>
+  lifecycle {
+    prevent_destroy = <span class="tok-num">true</span>
+  }
+}</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             05. Modern State Surgery Toolbox
+             ================================================================ -->
+        <section id="sec-state-surgery" aria-labelledby="heading-state-surgery">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">05 / Modern State Surgery</span>
+            <h2 id="heading-state-surgery">現代 State 手術工具箱：優先用宣告式區塊取代直接改帳本</h2>
+            <p>
+              過去重構或納管資源常要工程師在終端機直接敲危險的 <code>terraform state mv/rm</code>（沒有 PR 紀錄也沒有 Plan 預覽）。現代 Terraform（1.5+）已經全面支援寫進 Git 的宣告式手術區塊。選擇常見情境查看最佳解：
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-surgery-grid">
+              <div class="tf-surgery-menu" id="tf-surgery-menu">
+                <button type="button" class="tf-surgery-btn is-active" data-surgery="import">
+                  <span class="tf-surgery-btn__title">1. 納管早期 Console 手建的 GCP 資源</span>
+                  <span class="tf-surgery-btn__sub">import {} 區塊 ＋ -generate-config-out</span>
+                </button>
+                <button type="button" class="tf-surgery-btn" data-surgery="moved">
+                  <span class="tf-surgery-btn__title">2. 資源改名或搬進 Module（不想停機重建）</span>
+                  <span class="tf-surgery-btn__sub">moved {} 區塊（Plan 即預覽搬遷）</span>
+                </button>
+                <button type="button" class="tf-surgery-btn" data-surgery="removed">
+                  <span class="tf-surgery-btn__title">3. 解除 Terraform 納管，但保留 GCP 實體</span>
+                  <span class="tf-surgery-btn__sub">removed {} + lifecycle { destroy = false }</span>
+                </button>
+                <button type="button" class="tf-surgery-btn" data-surgery="unlock">
+                  <span class="tf-surgery-btn__title">4. CI Runner 當機留下卡死的 State Lock</span>
+                  <span class="tf-surgery-btn__sub">terraform force-unlock &lt;LOCK_ID&gt;</span>
+                </button>
+              </div>
+
+              <div class="tf-surgery-detail" id="tf-surgery-detail" aria-live="polite">
+                <div>
+                  <div class="tf-compare-col__head" style="margin-bottom:0.35rem;">
+                    <h3 style="margin:0;font-size:1.05rem;" id="tf-surg-title">情境標題</h3>
+                    <span class="ka-tag ka-tag--ok tf-wrap-tag" id="tf-surg-badge">推薦寫法</span>
+                  </div>
+                  <p style="margin:0;font-size:0.9rem;color:var(--ka-ink-2);" id="tf-surg-desc"></p>
+                </div>
+
+                <div class="tf-surgery-meta">
+                  <div class="tf-surgery-box">
+                    <strong>現代宣告式寫法（可進 PR Review）</strong>
+                    <span id="tf-surg-modern"></span>
+                  </div>
+                  <div class="tf-surgery-box">
+                    <strong>傳統 CLI 對照</strong>
+                    <span id="tf-surg-legacy"></span>
+                  </div>
+                </div>
+
+                <div class="tf-terminal">
+                  <div class="tf-terminal__bar">
+                    <span id="tf-surg-filename">refactor.tf</span>
+                    <span>複製並隨 Git PR 送審</span>
+                  </div>
+                  <div class="tf-terminal__body" id="tf-surg-code"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             06. State Security & Taboos
+             ================================================================ -->
+        <section id="sec-state-security" aria-labelledby="heading-state-security">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">06 / State Security &amp; Governance</span>
+            <h2 id="heading-state-security">State 資安防線與工程操作禁忌</h2>
+            <p>記住以下四條防線，就能大幅降低生產環境 State 外洩或損毀的風險。</p>
+          </div>
+
+          <div class="ka-table-wrap">
+            <table class="ka-table">
+              <thead>
+                <tr>
+                  <th>防護層面</th>
+                  <th>推薦做法（GCP 實務）</th>
+                  <th>絕對禁止行為</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>儲存位置與版控</strong></td>
+                  <td>統一放進專用 GCP Project 的 GCS Remote Backend，並於 <code>.gitignore</code> 排除 <code>*.tfstate*</code></td>
+                  <td>把 <code>terraform.tfstate</code> 提交進 Git 倉庫或傳到聊天室</td>
+                </tr>
+                <tr>
+                  <td><strong>IAM 最小權限</strong></td>
+                  <td>Plan 角色僅授與 Bucket <code>objectViewer</code>（或受限 prefix 鎖權）；Apply 角色才給 <code>objectAdmin</code></td>
+                  <td>讓所有開發者本機帳號都直接擁有 Production State Bucket 的寫入與刪除權限</td>
+                </tr>
+                <tr>
+                  <td><strong>歷史版本與復原</strong></td>
+                  <td>開啟 GCS <code>versioning</code> ＋ <code>prevent_destroy = true</code>，搭配 CMEK（KMS）加密重要環境</td>
+                  <td>未開 Versioning 就手動下載改 JSON 再覆蓋上傳</td>
+                </tr>
+                <tr>
+                  <td><strong>解鎖（Force Unlock）</strong></td>
+                  <td>先檢查 CI 工作流清單與同事終端機，確認無任何執行中 <code>apply</code> 後才針對特定 Lock ID 解鎖</td>
+                  <td>看到 Lock Error 不問原因直接執行 <code>terraform force-unlock</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="ka-pager-mount"></div>
+  <div id="ka-footer-mount"></div>
+
+  <script src="../../data/topics.js"></script>
+  <script src="../../site.config.js"></script>
+  <script src="https://beexify.github.io/framework/v1/registry.js"></script>
+  <script src="https://beexify.github.io/framework/v1/ka.js"></script>
+  <script src="./simulator.js"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-ka-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>示範主題 · Terraform Interactive Guide</title>
+  <meta name="description" content="Terraform Interactive Guide 標準子主題頁面範本。" />
+  <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="https://beexify.github.io/framework/v1/framework.css" />
+  <link rel="stylesheet" href="../../shared/terraform.css" />
+</head>
+<body data-ka-base="../.." data-ka-page="topic-template">
+  <div id="ka-header-mount"></div>
+
+  <main>
+    <section class="ka-hero">
+      <div class="ka-container">
+        <div class="ka-meta-row">
+          <span class="ka-tag ka-tag--accent">分類標籤</span>
+          <span class="ka-tag">約 12 分鐘互動圖解</span>
+        </div>
+        <h1>新 Terraform 主題標題</h1>
+        <div class="ka-hero__subtitle">用一句副標說明本頁解決的 IaC 與 GCP 工程問題</div>
+        <p class="ka-lead">
+          說明此主題在實務中解決的痛點，並帶出下方的互動圖解與實驗模擬器。
+        </p>
+        <div class="ka-formula" style="margin-top:1.25rem;">
+          <span class="ka-formula__label">核心公式</span>
+          <span>核心結論 ＝ 關鍵原理 A ＋ 關鍵原理 B</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="ka-container ka-page-layout">
+      <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
+        <div class="ka-toc__title">本頁導覽</div>
+        <ul class="ka-toc__list">
+          <li><a class="ka-toc__link is-active" href="#sec-overview">01 核心問題與實驗</a></li>
+          <li><a class="ka-toc__link" href="#sec-reference">02 實戰 HCL 與指令</a></li>
+        </ul>
+      </aside>
+
+      <div class="ka-content-col">
+        <section id="sec-overview" aria-labelledby="heading-overview">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">01 / Interactive Lab</span>
+            <h2 id="heading-overview">核心問題與互動模擬</h2>
+            <p>使用 <code>.ka-card</code>、<code>.ka-stage</code> 與 <code>KA.createPlaybackController()</code> 建構互動體驗。</p>
+          </div>
+          <div class="ka-card">
+            <div class="ka-callout ka-callout--tip">
+              <div class="ka-callout__title">擴充提示</div>
+              <p>所有共通元件優先使用 <code>.ka-*</code>；專屬模擬器樣式置於本目錄 <code>styles.css</code>（<code>.tf-*</code> 前綴）並讀取 <code>--ka-*</code> 變數。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="sec-reference" aria-labelledby="heading-reference">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">02 / Practical Reference</span>
+            <h2 id="heading-reference">實戰 HCL 範例與邊界</h2>
+            <p>收錄可複製的 Terraform HCL 或 GCP 驗證指令。</p>
+          </div>
+          <div class="ka-code" data-ka-copy>
+            <div class="ka-code__bar">
+              <span class="ka-code__title">main.tf</span>
+            </div>
+            <div class="ka-code__body"><pre><code><span class="tok-cmt"># GCP Provider 設定範例</span>
+<span class="tok-kw">provider</span> <span class="tok-str">"google"</span> {
+  project = var.project_id
+  region  = <span class="tok-str">"asia-east1"</span>
+}</code></pre></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="ka-pager-mount"></div>
+  <div id="ka-footer-mount"></div>
+
+  <script src="../../data/topics.js"></script>
+  <script src="../../site.config.js"></script>
+  <script src="https://beexify.github.io/framework/v1/registry.js"></script>
+  <script src="https://beexify.github.io/framework/v1/ka.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+/* ==========================================================================
+   Lesson 04: Production GCP Workflows — Tier 3 Stage Styles (.tf-*)
+   Zero bare element resets; strictly reads `--ka-*` design tokens.
+   ========================================================================== */
+
+.tf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+/* Multi-Environment Strategy Selector */
+.tf-env-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+
+.tf-tree-box {
+  padding: 0.85rem 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-code-bg);
+  color: var(--ka-code-ink);
+  border: 1px solid var(--ka-code-border);
+  font-family: var(--ka-font-mono);
+  font-size: 0.78rem;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.tf-env-detail {
+  padding: 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tf-env-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.88rem;
+  color: var(--ka-ink-2);
+}
+
+.tf-env-list li {
+  margin-bottom: 0.3rem;
+}
+
+.tf-gcp-boundary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.tf-gcp-proj {
+  padding: 0.6rem 0.72rem;
+  border-radius: var(--ka-radius-sm);
+  border: 1px solid var(--ka-border-strong);
+  background-color: var(--ka-surface);
+  font-family: var(--ka-font-mono);
+  font-size: 0.75rem;
+}
+
+.tf-gcp-proj strong {
+  display: block;
+  color: var(--ka-accent);
+  margin-bottom: 0.15rem;
+}
+
+.tf-gcp-proj span {
+  color: var(--ka-ink-2);
+  word-break: break-all;
+}
+
+/* Blast Radius Layer Inspector */
+.tf-layer-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+}
+
+.tf-layer-card {
+  text-align: left;
+  padding: 0.82rem 0.92rem;
+  border-radius: var(--ka-radius-md);
+  border: 1px solid var(--ka-border-strong);
+  background-color: var(--ka-surface);
+  color: var(--ka-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.tf-layer-card:hover {
+  border-color: var(--ka-accent);
+  transform: translateY(-1px);
+}
+
+.tf-layer-card.is-active {
+  border-color: var(--ka-accent);
+  background-color: var(--ka-accent-soft);
+  box-shadow: 0 0 0 1px var(--ka-accent);
+}
+
+.tf-layer-card__code {
+  font-family: var(--ka-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ka-accent);
+}
+
+.tf-layer-card__title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+}
+
+.tf-layer-card__sub {
+  font-size: 0.8rem;
+  color: var(--ka-ink-2);
+}
+
+/* Readiness Checklist */
+.tf-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.tf-check-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: var(--ka-radius-sm);
+  border: 1px solid var(--ka-border);
+  background-color: var(--ka-canvas);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tf-check-item:hover {
+  border-color: var(--ka-accent-border);
+}
+
+.tf-check-item.is-checked {
+  border-color: var(--ka-ok-border);
+  background-color: var(--ka-ok-soft);
+}
+
+.tf-check-item__left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.tf-check-item__left input {
+  margin-top: 0.22rem;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--ka-ok);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.tf-check-item__title {
+  display: block;
+  font-size: 0.91rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+}
+
+.tf-check-item__desc {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--ka-ink-2);
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 900px) {
+  .tf-env-grid,
+  .tf-layer-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .tf-gcp-boundary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

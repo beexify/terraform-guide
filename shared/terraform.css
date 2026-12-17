@@ -1,0 +1,239 @@
+/* ==========================================================================
+   Terraform Interactive Guide — Shared Domain Helpers (.tf-* prefix)
+   Strictly relies on Knowledge Atlas `--ka-*` tokens (zero bare element resets).
+   ========================================================================== */
+
+.tf-section {
+  padding-top: 2.25rem;
+}
+
+.tf-topic-grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.tf-topic-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+  gap: 1.75rem;
+  padding: 1.75rem;
+  align-items: center;
+}
+
+.tf-topic-card > * {
+  min-width: 0;
+}
+
+.tf-topic-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+}
+
+.tf-topic-card__title {
+  font-size: 1.44rem;
+  margin-bottom: 0.25rem;
+}
+
+.tf-topic-card__subtitle {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ka-accent);
+  margin-bottom: 0.8rem;
+}
+
+.tf-topic-card__summary {
+  color: var(--ka-ink-2);
+  margin-bottom: 1rem;
+}
+
+.tf-topic-card__highlights {
+  margin: 0 0 1.2rem;
+  padding-left: 1.15rem;
+  color: var(--ka-ink-2);
+  font-size: 0.92rem;
+}
+
+.tf-topic-card__highlights li {
+  margin-bottom: 0.35rem;
+}
+
+.tf-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.tf-tag-chip {
+  font-family: var(--ka-font-mono);
+  font-size: 0.74rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 4px;
+  background-color: var(--ka-recessed);
+  border: 1px solid var(--ka-border);
+  color: var(--ka-ink-2);
+}
+
+.tf-topic-card__preview {
+  background-color: var(--ka-recessed);
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-md);
+  padding: 1.05rem;
+}
+
+.tf-topic-card__caption {
+  margin-top: 0.75rem;
+  font-family: var(--ka-font-mono);
+  font-size: 0.74rem;
+  color: var(--ka-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.tf-roadmap-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  border-style: dashed;
+  border-color: var(--ka-border-strong);
+  background-color: var(--ka-surface);
+}
+
+.tf-roadmap-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.tf-roadmap-card__order {
+  font-family: var(--ka-font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ka-muted);
+}
+
+.tf-roadmap-card__title {
+  font-size: 1.08rem;
+  line-height: 1.38;
+  margin: 0;
+}
+
+.tf-roadmap-card__sub {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ka-accent);
+  margin: 0;
+}
+
+.tf-roadmap-card__desc {
+  font-size: 0.88rem;
+  color: var(--ka-ink-2);
+  margin: 0;
+}
+
+.tf-empty-state {
+  padding: 2.25rem;
+  text-align: center;
+  color: var(--ka-ink-2);
+}
+
+.tf-bridge-callout {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tf-bridge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.tf-tab-panel[hidden] {
+  display: none !important;
+}
+
+.tf-wrap-tag {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+/* Shared Terminal / Plan Diff Styling */
+.tf-terminal {
+  background-color: var(--ka-code-bg);
+  color: var(--ka-code-ink);
+  border: 1px solid var(--ka-code-border);
+  border-radius: var(--ka-radius-md);
+  overflow: hidden;
+  font-family: var(--ka-font-mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.tf-terminal__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.9rem;
+  background-color: var(--ka-code-bar);
+  border-bottom: 1px solid var(--ka-code-border);
+  color: var(--ka-code-muted);
+  font-size: 0.75rem;
+}
+
+.tf-terminal__body {
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.tf-diff-line {
+  display: block;
+  padding: 0.06rem 0.35rem;
+  border-radius: 3px;
+}
+
+.tf-diff-add {
+  color: #86EFAC;
+  background-color: rgba(34, 197, 94, 0.14);
+}
+
+.tf-diff-chg {
+  color: #FCD34D;
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.tf-diff-del {
+  color: #FCA5A5;
+  background-color: rgba(239, 68, 68, 0.16);
+}
+
+.tf-diff-rep {
+  color: #FDBA74;
+  background-color: rgba(249, 115, 22, 0.18);
+  font-weight: 700;
+}
+
+.tf-diff-muted {
+  color: #94A3B8;
+}
+
+@media (max-width: 960px) {
+  .tf-topic-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.3rem;
+  }
+}

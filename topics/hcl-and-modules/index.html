@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-ka-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HCL 語法、DAG 依賴圖與模組化設計 · Terraform Interactive Guide</title>
+  <meta
+    name="description"
+    content="深入拆解 Terraform DAG 自動並行機制、count 索引位移災難 vs for_each 穩定鍵值實測、lifecycle 防護與可複用 GCP Module 設計。"
+  />
+  <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="https://beexify.github.io/framework/v1/framework.css" />
+  <link rel="stylesheet" href="../../shared/terraform.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-ka-base="../.." data-ka-page="hcl-and-modules">
+  <div id="ka-header-mount"></div>
+
+  <main>
+    <section class="ka-hero">
+      <div class="ka-container">
+        <div class="ka-meta-row">
+          <span class="ka-tag ka-tag--accent">第 3 課 · HCL 與模組化</span>
+          <span class="ka-tag">約 14 分鐘互動圖解</span>
+          <span class="ka-tag ka-tag--info">DAG · for_each · Modules</span>
+        </div>
+        <h1>HCL 語法、DAG 依賴圖與模組化設計</h1>
+        <div class="ka-hero__subtitle">隱式依賴自動並行、count vs for_each 避坑實測與 GCP 模組邊界設計</div>
+        <p class="ka-lead">
+          把所有資源塞進單一 <code>main.tf</code> 一開始很快，但當專案長大到數十個 GCP Subnet、GCE 與 Cloud SQL 時，錯誤的迴圈寫法（例如用 <code>count</code> 管清單）或過度串行的 <code>depends_on</code> 會讓線上資源無辜重建。這一課用 3 組實測實驗徹底打通 HCL 架構力。
+        </p>
+
+        <div class="ka-formula" style="margin-top:1.25rem;">
+          <span class="ka-formula__label">核心公式</span>
+          <span>可維護的 Terraform ＝ 顯式介面契約（Variables/Outputs）＋ 隱式依賴圖（DAG）＋ 語意化鍵值（for_each）＋ 邊界清晰 Module</span>
+        </div>
+
+        <div class="ka-hero__actions">
+          <a class="ka-btn ka-btn--primary" href="#sec-dag">觀看 DAG 並行圖解動畫 ↓</a>
+          <a class="ka-btn" href="#sec-count-foreach">實測 count 索引位移災難</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="ka-container ka-page-layout">
+      <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
+        <div class="ka-toc__title">章節目錄</div>
+        <ul class="ka-toc__list">
+          <li><a class="ka-toc__link is-active" href="#sec-hcl-blocks">01 HCL 核心積木</a></li>
+          <li><a class="ka-toc__link" href="#sec-dag">02 DAG 依賴圖與並行</a></li>
+          <li><a class="ka-toc__link" href="#sec-count-foreach">03 count vs for_each</a></li>
+          <li><a class="ka-toc__link" href="#sec-lifecycle">04 lifecycle 防護與條件</a></li>
+          <li><a class="ka-toc__link" href="#sec-modules">05 Module 模組資料流</a></li>
+          <li><a class="ka-toc__link" href="#sec-module-code">06 GCP VPC Module 範例</a></li>
+        </ul>
+      </aside>
+
+      <div class="ka-content-col">
+        <!-- ================================================================
+             01. HCL Core Building Blocks
+             ================================================================ -->
+        <section id="sec-hcl-blocks" aria-labelledby="heading-hcl-blocks">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">01 / HCL Core Primitives</span>
+            <h2 id="heading-hcl-blocks">HCL 五大核心積木：寫資源、查現況與定介面</h2>
+            <p>
+              HCL 的設計就像函式設計：<code>variable</code> 是輸入參數、<code>locals</code> 是內部計算常數、<code>data</code> 是對外部唯讀查詢、<code>resource</code> 是要管理的雲端實體，而 <code>output</code> 則是回傳值。
+            </p>
+          </div>
+
+          <div class="ka-table-wrap" style="margin-bottom:1rem;">
+            <table class="ka-table">
+              <thead>
+                <tr>
+                  <th>區塊類型</th>
+                  <th>是否建立雲端實體</th>
+                  <th>GCP 常見用途範例</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>resource</code></td>
+                  <td><span class="ka-tag ka-tag--ok">是（管理生命週期）</span></td>
+                  <td>建立 VPC、Subnet、GCE、GKE Cluster、Cloud SQL</td>
+                </tr>
+                <tr>
+                  <td><code>data</code></td>
+                  <td><span class="ka-tag ka-tag--info">否（唯讀查詢既有資源）</span></td>
+                  <td>查詢現行 <code>google_project</code>、可用 <code>google_compute_zones</code> 或跨專案共用 VPC</td>
+                </tr>
+                <tr>
+                  <td><code>variable</code></td>
+                  <td><span class="ka-tag">外部輸入介面</span></td>
+                  <td>接收 <code>project_id</code>、<code>env</code>，並用 <code>validation</code> 提前驗證格式</td>
+                </tr>
+                <tr>
+                  <td><code>locals</code></td>
+                  <td><span class="ka-tag">內部推導常數</span></td>
+                  <td>統一組合資源命名規則（如 <code>"${var.app}-${var.env}-vpc"</code>）與共通 Labels</td>
+                </tr>
+                <tr>
+                  <td><code>output</code></td>
+                  <td><span class="ka-tag">對外輸出結果</span></td>
+                  <td>回傳 VPC <code>self_link</code>、GKE Endpoint，或傳遞資料給其他 Module</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="ka-code" data-ka-copy>
+            <div class="ka-code__bar">
+              <span class="ka-code__title">data_and_locals.tf（唯讀查詢 GCP 專案資訊與推導統一標籤）</span>
+            </div>
+            <div class="ka-code__body">
+<pre><code><span class="tok-cmt"># 唯讀查詢當前 GCP Project 編號（用來組 WIF 或預設 Service Account 名稱）</span>
+<span class="tok-kw">data</span> <span class="tok-type">"google_project"</span> <span class="tok-str">"current"</span> {}
+
+<span class="tok-cmt"># 唯讀查詢 asia-east1 區域內可用 Zones</span>
+<span class="tok-kw">data</span> <span class="tok-type">"google_compute_zones"</span> <span class="tok-str">"available"</span> {
+  region = <span class="tok-str">"asia-east1"</span>
+}
+
+<span class="tok-kw">locals</span> {
+  name_prefix = <span class="tok-str">"${var.service_name}-${var.env}"</span>
+  common_labels = {
+    managed_by  = <span class="tok-str">"terraform"</span>
+    environment = var.env
+    project_num = data.google_project.current.number
+  }
+}</code></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             02. Resource Graph (DAG) Parallelism Playback
+             ================================================================ -->
+        <section id="sec-dag" aria-labelledby="heading-dag">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">02 / Resource Graph (DAG) &amp; Parallelism</span>
+            <h2 id="heading-dag">Resource Graph（DAG）：隱式依賴如何自動全速並行？</h2>
+            <p>
+              寫 Terraform 時不需要自己排誰先誰後：只要在 Subnet 裡引用 <code>google_compute_network.vpc.id</code>，Core 就會自動建出一張<strong>有向無環圖（DAG）</strong>。切換下方模式，對比「隱式屬性引用」與「濫用 <code>depends_on</code>」的執行速度與風險差異。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-toolbar">
+              <strong style="font-size:0.9rem;">切換依賴宣告風格：</strong>
+              <div class="ka-segmented" id="tf-dag-mode-group" role="group" aria-label="DAG 依賴模式切換">
+                <button type="button" class="ka-segmented__btn is-active" data-dag-mode="implicit">隱式屬性引用（自動並行 Wave · ~3m 10s）</button>
+                <button type="button" class="ka-segmented__btn" data-dag-mode="explicit">濫用 depends_on（退化串行 · ~7m 40s）</button>
+              </div>
+            </div>
+
+            <div id="tf-dag-playback"></div>
+
+            <div class="ka-stage">
+              <div class="ka-legend">
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>當前 Wave 並行建立中</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-ok)"></span>已完成建置</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-warn)"></span>受人為 depends_on 強制串行</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-border-strong)"></span>等待上游完成</span>
+              </div>
+
+              <div class="ka-canvas-wrap">
+                <canvas id="tf-dag-canvas" height="280" aria-label="GCP Terraform DAG 依賴拓撲並行播放畫布"></canvas>
+              </div>
+
+              <div class="tf-dag-nodes-bar" id="tf-dag-node-pills" role="group" aria-label="點選檢視資源依賴語法">
+                <span style="font-size:0.8rem;font-weight:600;color:var(--ka-muted);margin-right:0.25rem;">點擊資源看依賴語法：</span>
+              </div>
+
+              <div class="tf-dag-node-detail" id="tf-dag-node-detail" aria-live="polite"></div>
+
+              <div class="ka-narrative" id="tf-dag-nar-box" aria-live="polite">
+                <div class="ka-narrative__head">
+                  <div class="ka-narrative__title-wrap">
+                    <span class="ka-narrative__step" id="tf-dag-nar-step">WAVE 1 / 4</span>
+                    <span class="ka-narrative__title" id="tf-dag-nar-title">步驟標題</span>
+                  </div>
+                  <span class="ka-tag ka-tag--accent" id="tf-dag-nar-badge">並行階段</span>
+                </div>
+                <p class="ka-narrative__desc" id="tf-dag-nar-desc"></p>
+                <div class="ka-narrative__impact" id="tf-dag-nar-impact"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             03. count vs for_each Interactive Lab
+             ================================================================ -->
+        <section id="sec-count-foreach" aria-labelledby="heading-count-foreach">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">03 / Loops Pitfall: count vs for_each</span>
+            <h2 id="heading-count-foreach">經典大坑：為什麼管清單千萬別用 <code>count</code>，而要選 <code>for_each</code>？</h2>
+            <p>
+              <code>count</code> 用的是陣列索引（<code>[0], [1], [2]</code>），而 <code>for_each</code> 用的是 Map 語意化鍵值（<code>["subnet-web"]</code>）。試著在下方清單<strong>把中間的 <code>subnet-api</code> 刪掉</strong>，親眼看兩者在 <code>terraform plan</code> 產生的天壤之別！
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-iter-controls">
+              <strong style="font-size:0.88rem;">編輯目前的 GCP Subnets 清單（對比變更前後 Plan Diff）：</strong>
+              <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+                <button type="button" class="ka-btn ka-btn--danger ka-btn--sm" id="tf-iter-rm-mid">⚡ 一鍵模擬：移除中間 subnet-api</button>
+                <button type="button" class="ka-btn ka-btn--sm" id="tf-iter-add-batch">+ 新增 subnet-batch</button>
+                <button type="button" class="ka-btn ka-btn--sm" id="tf-iter-reset">↺ 重設 3 個 Subnets</button>
+              </div>
+            </div>
+
+            <div class="tf-subnet-pills" id="tf-subnet-list"></div>
+
+            <div class="tf-iter-grid" aria-live="polite">
+              <div class="tf-iter-col">
+                <div class="tf-iter-col__head">
+                  <h3 class="tf-iter-col__title">寫法 A：count = length(var.subnets)</h3>
+                  <span class="ka-tag" id="tf-count-summary-tag">0 變動</span>
+                </div>
+                <div style="font-family:var(--ka-font-mono);font-size:0.75rem;color:var(--ka-ink-2);">
+                  索引位址：<code>google_compute_subnetwork.s[0]</code>, <code>[1]</code>, <code>[2]</code>
+                </div>
+                <div class="tf-iter-rows" id="tf-count-rows"></div>
+              </div>
+
+              <div class="tf-iter-col">
+                <div class="tf-iter-col__head">
+                  <h3 class="tf-iter-col__title">寫法 B：for_each = var.subnets</h3>
+                  <span class="ka-tag ka-tag--ok" id="tf-foreach-summary-tag">0 變動</span>
+                </div>
+                <div style="font-family:var(--ka-font-mono);font-size:0.75rem;color:var(--ka-ink-2);">
+                  鍵值位址：<code>google_compute_subnetwork.s["subnet-web"]</code> ...
+                </div>
+                <div class="tf-iter-rows" id="tf-foreach-rows"></div>
+              </div>
+            </div>
+
+            <div class="ka-callout ka-callout--tip" style="margin-top:1rem;">
+              <div class="ka-callout__title"><code>count</code> 什麼時候才是正確用法？「布林條件開關」！</div>
+              <p>
+                當你管理多個同質資源（Subnets、Buckets、Firewall Rules、IAM 綁定）時，<strong>永遠用 <code>for_each</code></strong>。<code>count</code> 唯一推薦的場景是 0/1 條件開關，例如：<code>count = var.enable_cloud_nat ? 1 : 0</code>，因為只有 1 個時不存在索引位移問題。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             04. lifecycle Meta-Arguments & Preconditions
+             ================================================================ -->
+        <section id="sec-lifecycle" aria-labelledby="heading-lifecycle">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">04 / Lifecycle Controls &amp; Validations</span>
+            <h2 id="heading-lifecycle"><code>lifecycle</code> 元參數：替關鍵資源加上安全氣囊</h2>
+            <p>
+              除了預設的 CRUD 調解行為，Terraform 提供四種 <code>lifecycle</code> 規則來防止資料庫被刪、零停機替換，或讓出部分欄位給 GCP Autoscaler 動態調整。
+            </p>
+          </div>
+
+          <div class="ka-grid-2">
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--danger">防呆保護</span>
+              </div>
+              <h3><code>prevent_destroy = true</code></h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                一旦掛在 <strong>Cloud SQL</strong> 或 <strong>GCS State Bucket</strong> 上，任何企圖刪除或強制重建（<code>-/+</code>）它的 Plan 都會直接報錯拒絕執行，確保資料不因手誤蒸發。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--ok">零停機替換</span>
+              </div>
+              <h3><code>create_before_destroy = true</code></h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                反轉 <code>-/+</code> 順序成 <code>+/-</code>：先建立新 Instance Template 並切換 MIG 流量，再刪除舊版（搭配 <code>name_prefix</code> 使用，避免名稱衝突）。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--info">與 Autoscaler 共存</span>
+              </div>
+              <h3><code>ignore_changes = [node_count]</code></h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                當 GKE Node Pool 啟用 Cluster Autoscaler 或 Cloud Run 由流量自動擴縮執行個體數時，忽略該欄位避免每次 <code>terraform apply</code> 把線上自動擴張出來的節點打回初始值。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--warn">連動替換與斷言</span>
+              </div>
+              <h3><code>replace_triggered_by</code> &amp; <code>precondition</code></h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                當設定檔變更時強制連帶輪替關聯資源；亦可利用 <code>lifecycle { precondition { ... } }</code> 在執行 Plan 時提前攔截不合法的 GCP Zone 或 CIDR。
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             05. Module Architecture & Data Flow
+             ================================================================ -->
+        <section id="sec-modules" aria-labelledby="heading-modules">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">05 / Module Encapsulation &amp; Contracts</span>
+            <h2 id="heading-modules">Module 模組化：Root ↔ Child 資料流與封裝邊界</h2>
+            <p>
+              Module 就是 Terraform 的函式：把一組固定搭配的資源（例如 VPC ＋ Subnets ＋ Cloud NAT）打包成可重複呼叫的元件，並只暴露乾淨的 <code>variables</code> 與 <code>outputs</code>。點擊下方 4 個步驟追蹤資料流。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-mod-steps" id="tf-mod-steps" role="group" aria-label="Module 資料流步驟切換">
+              <button type="button" class="tf-mod-btn is-active" data-mod-step="call">
+                <span class="tf-mod-btn__num">STEP 01 · 呼叫與鎖版</span>
+                <span class="tf-mod-btn__name">Root Module 呼叫</span>
+              </button>
+              <button type="button" class="tf-mod-btn" data-mod-step="vars">
+                <span class="tf-mod-btn__num">STEP 02 · 輸入與驗證</span>
+                <span class="tf-mod-btn__name">Child variables.tf</span>
+              </button>
+              <button type="button" class="tf-mod-btn" data-mod-step="impl">
+                <span class="tf-mod-btn__num">STEP 03 · 封裝實作</span>
+                <span class="tf-mod-btn__name">Child main.tf</span>
+              </button>
+              <button type="button" class="tf-mod-btn" data-mod-step="out">
+                <span class="tf-mod-btn__num">STEP 04 · 輸出串接</span>
+                <span class="tf-mod-btn__name">outputs → GKE Module</span>
+              </button>
+            </div>
+
+            <div class="tf-mod-panel" aria-live="polite">
+              <div class="tf-mod-summary">
+                <div class="tf-compare-col__head">
+                  <h3 style="margin:0;font-size:1rem;" id="tf-mod-title">步驟標題</h3>
+                  <span class="ka-tag ka-tag--accent" id="tf-mod-badge">介面契約</span>
+                </div>
+                <p style="margin:0;font-size:0.89rem;color:var(--ka-ink-2);" id="tf-mod-desc"></p>
+                <div class="tf-mod-tree" id="tf-mod-tree"></div>
+              </div>
+
+              <div class="tf-terminal">
+                <div class="tf-terminal__bar">
+                  <span id="tf-mod-file">envs/prod/main.tf</span>
+                  <span>資料流向焦點</span>
+                </div>
+                <div class="tf-terminal__body" id="tf-mod-code"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ka-table-wrap" style="margin-top:1rem;">
+            <table class="ka-table">
+              <thead>
+                <tr>
+                  <th>判斷面向</th>
+                  <th>推薦抽成 Module（有價值封裝）</th>
+                  <th>Thin Wrapper 反模式（過度封裝）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>資源組合</strong></td>
+                  <td>把 4～10 個強關聯資源包成標準架構（VPC + Subnets + Router + Cloud NAT + VPC Flow Logs）</td>
+                  <td>只包單一 <code>google_storage_bucket</code> 卻要把 30 個官方屬性原封不動透傳一遍</td>
+                </tr>
+                <tr>
+                  <td><strong>預設合規防線</strong></td>
+                  <td>內建組織安全預設值（強制 <code>uniform_bucket_level_access</code>、封鎖公開 IP）</td>
+                  <td>沒有任何預設治理邏輯，只是讓呼叫端少打幾行反而降低可讀性</td>
+                </tr>
+                <tr>
+                  <td><strong>版本管理</strong></td>
+                  <td>遠端 Git 模組必加 Tag 鎖定（<code>?ref=v1.2.0</code>），升級才可控</td>
+                  <td>永遠指向 <code>?ref=main</code>，某天上游改介面導致 prod 突然失敗</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             06. Complete GCP VPC Module Code
+             ================================================================ -->
+        <section id="sec-module-code" aria-labelledby="heading-module-code">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">06 / Production GCP VPC Module Example</span>
+            <h2 id="heading-module-code">實戰完整範本：可直接複製使用的 GCP VPC Module</h2>
+            <p>
+              結合 <code>variable validation</code>、<code>for_each</code> Subnets 映射與清晰的 <code>outputs</code>，打造企業標準網路元件。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="ka-tabs" data-ka-tabs role="tablist" aria-label="GCP VPC Module 檔案切換">
+              <button type="button" class="ka-tab is-active" data-ka-tab="tf-l3-vars" aria-controls="tf-l3-vars" role="tab">modules/gcp-vpc/variables.tf</button>
+              <button type="button" class="ka-tab" data-ka-tab="tf-l3-main" aria-controls="tf-l3-main" role="tab">modules/gcp-vpc/main.tf</button>
+              <button type="button" class="ka-tab" data-ka-tab="tf-l3-out" aria-controls="tf-l3-out" role="tab">modules/gcp-vpc/outputs.tf</button>
+              <button type="button" class="ka-tab" data-ka-tab="tf-l3-root" aria-controls="tf-l3-root" role="tab">envs/prod/main.tf（呼叫端）</button>
+            </div>
+
+            <div id="tf-l3-vars" class="tf-tab-panel" role="tabpanel">
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">modules/gcp-vpc/variables.tf</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">variable</span> <span class="tok-str">"network_name"</span> {
+  type        = string
+  description = <span class="tok-str">"VPC 名稱（僅允許小寫英數與連字號）"</span>
+  validation {
+    condition     = can(regex(<span class="tok-str">"^[a-z][a-z0-9-]{2,40}$"</span>, var.network_name))
+    error_message = <span class="tok-str">"network_name 必須以小寫字母開頭且長度介於 3~41 字元。"</span>
+  }
+}
+
+<span class="tok-kw">variable</span> <span class="tok-str">"subnets"</span> {
+  description = <span class="tok-str">"以語意鍵值為索引的 Subnet 設定清單，避免 count 索引位移問題"</span>
+  type = map(object({
+    cidr   = string
+    region = string
+  }))
+}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="tf-l3-main" class="tf-tab-panel" role="tabpanel" hidden>
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">modules/gcp-vpc/main.tf</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">resource</span> <span class="tok-type">"google_compute_network"</span> <span class="tok-str">"this"</span> {
+  name                    = var.network_name
+  auto_create_subnetworks = <span class="tok-num">false</span>
+}
+
+<span class="tok-kw">resource</span> <span class="tok-type">"google_compute_subnetwork"</span> <span class="tok-str">"this"</span> {
+  for_each = var.subnets
+
+  name                     = each.key
+  ip_cidr_range            = each.value.cidr
+  region                   = each.value.region
+  network                  = google_compute_network.this.id
+  private_ip_google_access = <span class="tok-num">true</span>
+}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="tf-l3-out" class="tf-tab-panel" role="tabpanel" hidden>
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">modules/gcp-vpc/outputs.tf</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">output</span> <span class="tok-str">"vpc_id"</span> {
+  description = <span class="tok-str">"新建 VPC 的資源 ID"</span>
+  value       = google_compute_network.this.id
+}
+
+<span class="tok-kw">output</span> <span class="tok-str">"subnet_ids"</span> {
+  description = <span class="tok-str">"各 Subnet key 對應 ID 的 Map"</span>
+  value       = { for k, s in google_compute_subnetwork.this : k =&gt; s.id }
+}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="tf-l3-root" class="tf-tab-panel" role="tabpanel" hidden>
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">envs/prod/main.tf</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">module</span> <span class="tok-str">"network"</span> {
+  source = <span class="tok-str">"../../modules/gcp-vpc"</span> <span class="tok-cmt"># 跨團隊建議用 git::https://...?ref=v1.2.0</span>
+
+  network_name = <span class="tok-str">"core-prod-vpc"</span>
+  subnets = {
+    subnet-web = { cidr = <span class="tok-str">"10.10.1.0/24"</span>, region = <span class="tok-str">"asia-east1"</span> }
+    subnet-api = { cidr = <span class="tok-str">"10.10.2.0/24"</span>, region = <span class="tok-str">"asia-east1"</span> }
+  }
+}
+
+<span class="tok-kw">output</span> <span class="tok-str">"prod_web_subnet"</span> {
+  value = module.network.subnet_ids[<span class="tok-str">"subnet-web"</span>]
+}</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="ka-pager-mount"></div>
+  <div id="ka-footer-mount"></div>
+
+  <script src="../../data/topics.js"></script>
+  <script src="../../site.config.js"></script>
+  <script src="https://beexify.github.io/framework/v1/registry.js"></script>
+  <script src="https://beexify.github.io/framework/v1/ka.js"></script>
+  <script src="./simulator.js"></script>
+</body>
+</html>

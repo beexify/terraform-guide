@@ -1,0 +1,255 @@
+/* ==========================================================================
+   Lesson 02: State & Remote Backends — Tier 3 Stage Styles (.tf-*)
+   Zero bare element resets; strictly reads `--ka-*` design tokens.
+   ========================================================================== */
+
+.tf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.tf-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.9rem;
+}
+
+/* 3-Way State Sandbox */
+.tf-threeway-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.tf-world-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  min-width: 0;
+}
+
+.tf-world-card.is-changed {
+  border-color: var(--ka-warn);
+  box-shadow: 0 0 0 1px var(--ka-warn-border);
+}
+
+.tf-world-card.is-danger {
+  border-color: var(--ka-danger);
+  box-shadow: 0 0 0 1px var(--ka-danger-border);
+}
+
+.tf-world-card.is-ok {
+  border-color: var(--ka-ok-border);
+}
+
+.tf-world-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.tf-world-card__title {
+  font-family: var(--ka-font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+}
+
+.tf-world-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  font-family: var(--ka-font-mono);
+  font-size: 0.77rem;
+}
+
+.tf-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.36rem 0.55rem;
+  border-radius: 5px;
+  background-color: var(--ka-surface);
+  border: 1px solid var(--ka-border);
+}
+
+.tf-kv-row__k {
+  color: var(--ka-muted);
+}
+
+.tf-kv-row__v {
+  font-weight: 600;
+  color: var(--ka-ink);
+  text-align: right;
+  word-break: break-all;
+}
+
+.tf-kv-row--warn {
+  border-color: var(--ka-warn-border);
+  background-color: var(--ka-warn-soft);
+}
+
+.tf-kv-row--warn .tf-kv-row__v {
+  color: var(--ka-warn);
+}
+
+.tf-kv-row--danger {
+  border-color: var(--ka-danger-border);
+  background-color: var(--ka-danger-soft);
+}
+
+.tf-kv-row--danger .tf-kv-row__v {
+  color: var(--ka-danger);
+}
+
+.tf-kv-row--ok {
+  border-color: var(--ka-ok-border);
+  background-color: var(--ka-ok-soft);
+}
+
+.tf-kv-row--ok .tf-kv-row__v {
+  color: var(--ka-ok);
+}
+
+.tf-sandbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-recessed);
+  border: 1px solid var(--ka-border);
+  margin-bottom: 1rem;
+}
+
+.tf-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ka-ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tf-toggle-chip input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ka-accent);
+  cursor: pointer;
+}
+
+/* State Surgery Decision Tool */
+.tf-surgery-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.tf-surgery-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tf-surgery-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--ka-radius-sm);
+  border: 1px solid var(--ka-border-strong);
+  background-color: var(--ka-surface);
+  color: var(--ka-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.tf-surgery-btn:hover {
+  border-color: var(--ka-accent);
+  transform: translateX(2px);
+}
+
+.tf-surgery-btn.is-active {
+  border-color: var(--ka-accent);
+  background-color: var(--ka-accent-soft);
+  box-shadow: 0 0 0 1px var(--ka-accent);
+}
+
+.tf-surgery-btn__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+}
+
+.tf-surgery-btn__sub {
+  font-family: var(--ka-font-mono);
+  font-size: 0.75rem;
+  color: var(--ka-ink-2);
+}
+
+.tf-surgery-detail {
+  padding: 1rem 1.15rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  border-left: 4px solid var(--ka-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.tf-surgery-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.tf-surgery-box {
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--ka-radius-sm);
+  background-color: var(--ka-surface);
+  border: 1px solid var(--ka-border);
+  font-size: 0.84rem;
+  color: var(--ka-ink-2);
+}
+
+.tf-surgery-box strong {
+  display: block;
+  font-size: 0.76rem;
+  font-family: var(--ka-font-mono);
+  color: var(--ka-ink);
+  margin-bottom: 0.2rem;
+}
+
+@media (max-width: 960px) {
+  .tf-threeway-grid,
+  .tf-surgery-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .tf-surgery-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

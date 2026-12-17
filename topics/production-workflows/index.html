@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-ka-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>多環境架構、安全權限與生產 CI/CD 實戰 · Terraform Interactive Guide</title>
+  <meta
+    name="description"
+    content="比較多環境隔離策略、演練 GitHub Actions + GCP WIF 無靜態金鑰 CI/CD 管線與資安攔截劇本、掌握 Blast Radius 切分與上線檢核清單。"
+  />
+  <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="https://beexify.github.io/framework/v1/framework.css" />
+  <link rel="stylesheet" href="../../shared/terraform.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-ka-base="../.." data-ka-page="production-workflows">
+  <div id="ka-header-mount"></div>
+
+  <main>
+    <section class="ka-hero">
+      <div class="ka-container">
+        <div class="ka-meta-row">
+          <span class="ka-tag ka-tag--accent">第 4 課 · 生產與 CI/CD</span>
+          <span class="ka-tag">約 15 分鐘互動圖解</span>
+          <span class="ka-tag ka-tag--info">GCP WIF · GitHub Actions</span>
+        </div>
+        <h1>多環境架構、安全權限與生產 CI/CD 實戰</h1>
+        <div class="ka-hero__subtitle">Blast Radius 爆炸半徑隔離、無靜態金鑰 WIF 與 GitOps PR 審核閉環</div>
+        <p class="ka-lead">
+          真正進入多人團隊與正式環境後，最大的挑戰不再是「寫出 HCL」，而是「改 dev 時會不會不小心炸掉 prod？」以及「如何徹底拔掉容易外洩的 Service Account JSON 金鑰」。這一課用 3 組實戰演練帶你建立生產級 IaC 防線。
+        </p>
+
+        <div class="ka-formula" style="margin-top:1.25rem;">
+          <span class="ka-formula__label">核心公式</span>
+          <span>生產級 IaC ＝ 爆炸半徑隔離（Blast Radius）＋ 無靜態金鑰身分驗證（WIF）＋ GitOps PR 審核閉環（Plan → Review → Apply）</span>
+        </div>
+
+        <div class="ka-hero__actions">
+          <a class="ka-btn ka-btn--primary" href="#sec-cicd">演練 GCP CI/CD 管線 3 大劇本 ↓</a>
+          <a class="ka-btn" href="#sec-readiness">填寫生產就緒檢核表</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="ka-container ka-page-layout">
+      <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
+        <div class="ka-toc__title">章節目錄</div>
+        <ul class="ka-toc__list">
+          <li><a class="ka-toc__link is-active" href="#sec-multi-env">01 多環境隔離策略</a></li>
+          <li><a class="ka-toc__link" href="#sec-cicd">02 CI/CD 管線 3 劇本</a></li>
+          <li><a class="ka-toc__link" href="#sec-wif">03 WIF 無金鑰與雙 SA</a></li>
+          <li><a class="ka-toc__link" href="#sec-blast-radius">04 Blast Radius State 切分</a></li>
+          <li><a class="ka-toc__link" href="#sec-readiness">05 生產就緒檢核表</a></li>
+          <li><a class="ka-toc__link" href="#sec-trilogy">06 雲端基礎設施三部曲</a></li>
+        </ul>
+      </aside>
+
+      <div class="ka-content-col">
+        <!-- ================================================================
+             01. Multi-Environment Isolation Selector
+             ================================================================ -->
+        <section id="sec-multi-env" aria-labelledby="heading-multi-env">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">01 / Multi-Environment Architecture</span>
+            <h2 id="heading-multi-env">多環境隔離策略：如何確保 <code>dev</code> 測試不會誤傷 <code>prod</code>？</h2>
+            <p>
+              在 GCP 實務中，最高隔離標準是讓每個環境擁有獨立的 <strong>GCP Project</strong> 與獨立的 <strong>State 檔案</strong>。點擊切換三種常見架構模式，比較目錄結構、權限邊界與適用規模。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-toolbar">
+              <strong style="font-size:0.9rem;">選擇多環境架構模式：</strong>
+              <div class="ka-segmented" id="tf-env-strategy-group" role="group" aria-label="多環境隔離策略切換">
+                <button type="button" class="ka-segmented__btn is-active" data-env-strat="dirs">1. 目錄隔離 ＋ 獨立 GCP Project（推薦）</button>
+                <button type="button" class="ka-segmented__btn" data-env-strat="workspaces">2. Terraform Workspaces</button>
+                <button type="button" class="ka-segmented__btn" data-env-strat="terragrunt">3. Terragrunt 分層編排</button>
+              </div>
+            </div>
+
+            <div class="ka-metric-grid" id="tf-env-metrics" style="margin-bottom:0.9rem;">
+              <div class="ka-metric">
+                <div class="ka-metric__label">爆炸半徑（Blast Radius）</div>
+                <div class="ka-metric__value" id="tf-env-m-blast">—</div>
+                <div class="ka-metric__sub" id="tf-env-m-blast-sub">—</div>
+              </div>
+              <div class="ka-metric">
+                <div class="ka-metric__label">GCP IAM 與 State 隔離度</div>
+                <div class="ka-metric__value" id="tf-env-m-iam">—</div>
+                <div class="ka-metric__sub" id="tf-env-m-iam-sub">—</div>
+              </div>
+              <div class="ka-metric">
+                <div class="ka-metric__label">架構學習與維運複雜度</div>
+                <div class="ka-metric__value" id="tf-env-m-complex">—</div>
+                <div class="ka-metric__sub" id="tf-env-m-complex-sub">—</div>
+              </div>
+            </div>
+
+            <div class="tf-env-grid" aria-live="polite">
+              <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                <div class="tf-tree-box" id="tf-env-tree"></div>
+                <div class="tf-gcp-boundary" id="tf-env-projects"></div>
+              </div>
+
+              <div class="tf-env-detail">
+                <div class="tf-toolbar" style="margin-bottom:0;">
+                  <strong style="font-size:0.96rem;" id="tf-env-title">模式標題</strong>
+                  <span class="ka-tag" id="tf-env-badge">建議定位</span>
+                </div>
+                <p style="margin:0;font-size:0.9rem;color:var(--ka-ink-2);" id="tf-env-desc"></p>
+                <ul class="tf-env-list" id="tf-env-points"></ul>
+                <div class="ka-inset" style="font-size:0.84rem;color:var(--ka-ink-2);">
+                  <strong style="display:block;color:var(--ka-ink);margin-bottom:0.2rem;">GCP 團隊選型建議</strong>
+                  <span id="tf-env-verdict"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             02. Production GCP CI/CD Pipeline Animation
+             ================================================================ -->
+        <section id="sec-cicd" aria-labelledby="heading-cicd">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">02 / GitOps CI/CD Pipeline (GitHub Actions + WIF)</span>
+            <h2 id="heading-cicd">生產級 GCP CI/CD 管線：PR Plan 審查 ＋ Main 分支受保護 Apply</h2>
+            <p>
+              在團隊協作中，工程師本機對正式環境（<code>prod</code>）應只有唯讀權限，所有寫入都只能由受保護的 <code>main</code> 分支透過 CI/CD 執行。點選下方 <strong>3 組真實演練劇本</strong> 並播放動畫。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="ka-scenario-tabs" id="tf-cicd-scenarios" role="group" aria-label="CI/CD 管線劇本切換">
+              <button type="button" class="ka-scenario-tab is-active" data-cicd-scen="happy">
+                <span class="ka-scenario-tab__type ka-scenario-tab__type--good">劇本 A · 正常合規上線</span>
+                <span class="ka-scenario-tab__name">PR Plan 審核通過 → Main 受保護 Apply</span>
+              </button>
+              <button type="button" class="ka-scenario-tab" data-cicd-scen="sec-block">
+                <span class="ka-scenario-tab__type ka-scenario-tab__type--bad">劇本 B · 資安自動攔截</span>
+                <span class="ka-scenario-tab__name">誤開公開 GCS Bucket → Trivy 擋下 PR</span>
+              </button>
+              <button type="button" class="ka-scenario-tab" data-cicd-scen="review-block">
+                <span class="ka-scenario-tab__type ka-scenario-tab__type--warn">劇本 C · 人工審核擋災</span>
+                <span class="ka-scenario-tab__name">Plan 揭露 Cloud SQL 重建 (-/+) → 阻擋合併</span>
+              </button>
+            </div>
+
+            <div id="tf-cicd-playback"></div>
+
+            <div class="ka-stage">
+              <div class="ka-legend">
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>執行中階段</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-ok)"></span>通過檢查 / 成功套用</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-danger)"></span>政策攔截 / 審查阻擋</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-border-strong)"></span>待執行 / 已中止</span>
+              </div>
+
+              <div class="ka-canvas-wrap">
+                <canvas id="tf-cicd-canvas" height="255" aria-label="GitHub Actions 與 GCP WIF CI/CD 管線動畫畫布"></canvas>
+              </div>
+
+              <div class="ka-narrative" id="tf-cicd-nar-box" aria-live="polite">
+                <div class="ka-narrative__head">
+                  <div class="ka-narrative__title-wrap">
+                    <span class="ka-narrative__step" id="tf-cicd-nar-step">STEP 1 / 5</span>
+                    <span class="ka-narrative__title" id="tf-cicd-nar-title">步驟標題</span>
+                  </div>
+                  <span class="ka-tag ka-tag--accent" id="tf-cicd-nar-badge">1 / 5</span>
+                </div>
+                <p class="ka-narrative__desc" id="tf-cicd-nar-desc"></p>
+                <div class="ka-narrative__impact" id="tf-cicd-nar-impact"></div>
+              </div>
+
+              <div class="ka-log" id="tf-cicd-log" style="margin-top:0.85rem;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             03. WIF Keyless Auth & Dual Service Accounts
+             ================================================================ -->
+        <section id="sec-wif" aria-labelledby="heading-wif">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">03 / Keyless Auth: Workload Identity Federation</span>
+            <h2 id="heading-wif">拔掉 JSON 靜態金鑰：GCP Workload Identity Federation（WIF）＋ 雙 SA 分權</h2>
+            <p>
+              把 Service Account 私鑰（<code>sa-key.json</code>）存進 GitHub Secret 是極大的資安風險——一旦外洩就永久有效。現代 GCP 標配採用 <strong>OIDC → WIF 短效權杖</strong>，並拆分成「PR 唯讀 Plan SA」與「Main 分支專屬 Apply SA」。
+            </p>
+          </div>
+
+          <div class="ka-grid-2" style="margin-bottom:1rem;">
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--info">PR 階段 · 唯讀身分</span>
+              </div>
+              <h3><code>tf-plan-ro@project.iam</code></h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                僅授與目標 GCP Project 的 <code>roles/viewer</code> 與 GCS State Bucket 讀取權（另含鎖定權限），就算有人送出惡意 PR 也無法修改任何線上資源。
+              </p>
+            </article>
+
+            <article class="ka-card">
+              <div class="ka-meta-row" style="margin-bottom:0.45rem;">
+                <span class="ka-tag ka-tag--warn">Main Merge 階段 · 受保護寫入身分</span>
+              </div>
+              <h3><code>tf-apply-rw@project.iam</code></h3>
+              <p style="color:var(--ka-ink-2);font-size:0.9rem;">
+                在 WIF Condition 與 GitHub Environment Protection Rules 雙重鎖定：<strong>只有受保護的 <code>main</code> 分支且經過 Reviewer 核准</strong>，才能換取這組權杖執行 <code>apply</code>。
+              </p>
+            </article>
+          </div>
+
+          <div class="ka-card">
+            <div class="ka-tabs" data-ka-tabs role="tablist" aria-label="WIF 與 GitHub Actions 範本切換">
+              <button type="button" class="ka-tab is-active" data-ka-tab="tf-l4-wif" aria-controls="tf-l4-wif" role="tab">wif.tf（建立 GCP OIDC 信任）</button>
+              <button type="button" class="ka-tab" data-ka-tab="tf-l4-gha" aria-controls="tf-l4-gha" role="tab">.github/workflows/terraform.yml</button>
+            </div>
+
+            <div id="tf-l4-wif" class="tf-tab-panel" role="tabpanel">
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">bootstrap/wif.tf（禁止隨便對外部 GitHub Repo 放行）</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">resource</span> <span class="tok-type">"google_iam_workload_identity_pool"</span> <span class="tok-str">"github"</span> {
+  workload_identity_pool_id = <span class="tok-str">"github-actions-pool"</span>
+  display_name              = <span class="tok-str">"GitHub Actions OIDC Pool"</span>
+}
+
+<span class="tok-kw">resource</span> <span class="tok-type">"google_iam_workload_identity_pool_provider"</span> <span class="tok-str">"github"</span> {
+  workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
+  workload_identity_pool_provider_id = <span class="tok-str">"github-oidc"</span>
+
+  oidc {
+    issuer_uri = <span class="tok-str">"https://token.actions.githubusercontent.com"</span>
+  }
+
+  attribute_mapping = {
+    <span class="tok-str">"google.subject"</span>       = <span class="tok-str">"assertion.sub"</span>
+    <span class="tok-str">"attribute.repository"</span> = <span class="tok-str">"assertion.repository"</span>
+    <span class="tok-str">"attribute.ref"</span>        = <span class="tok-str">"assertion.ref"</span>
+  }
+
+  <span class="tok-cmt"># 關鍵防護：只信任自己組織內的特定 Repo！</span>
+  attribute_condition = <span class="tok-str">"assertion.repository == 'beexify/infra-gcp'"</span>
+}</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <div id="tf-l4-gha" class="tf-tab-panel" role="tabpanel" hidden>
+              <div class="ka-code" data-ka-copy>
+                <div class="ka-code__bar">
+                  <span class="ka-code__title">.github/workflows/terraform.yml（PR Plan → Main Apply）</span>
+                </div>
+                <div class="ka-code__body">
+<pre><code><span class="tok-kw">permissions</span>:
+  contents: read
+  id-token: write       <span class="tok-cmt"># 向 GitHub 請求短效 OIDC JWT 必備</span>
+  pull-requests: write  <span class="tok-cmt"># 將 Plan Diff 結果自動留言到 PR</span>
+
+<span class="tok-kw">jobs</span>:
+  <span class="tok-type">plan</span>:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: tf-plan-ro@my-app-prod.iam.gserviceaccount.com
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive &amp;&amp; terraform init
+      - run: terraform plan -no-color
+
+  <span class="tok-type">apply</span>:
+    if: github.ref == 'refs/heads/main' &amp;&amp; github.event_name == 'push'
+    environment: production <span class="tok-cmt"># 綁定 GitHub Environment 人工審核閘門</span>
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: tf-apply-rw@my-app-prod.iam.gserviceaccount.com
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform init &amp;&amp; terraform apply -auto-approve</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             04. Blast Radius State Layering
+             ================================================================ -->
+        <section id="sec-blast-radius" aria-labelledby="heading-blast-radius">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">04 / Blast Radius &amp; State Layering</span>
+            <h2 id="heading-blast-radius">切分爆炸半徑（Blast Radius）：為什麼不能把全公司寫進同一個 State？</h2>
+            <p>
+              若把底層 VPC、資料庫與日常微服務全部塞在一個 State 裡，每次改一個小 Cloud Run 環境變數就要 Refresh 上千個資源，一旦出錯或卡鎖全公司都停擺。實務上會依照<strong>異動頻率與擁有團隊</strong>切分成三層獨立 State：
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-layer-cards" id="tf-blast-layers" role="group" aria-label="Blast Radius 分層架構切換">
+              <button type="button" class="tf-layer-card is-active" data-blast="foundation">
+                <span class="tf-layer-card__code">00-foundation / 低頻高風險</span>
+                <span class="tf-layer-card__title">網路底座與全域 IAM</span>
+                <span class="tf-layer-card__sub">VPC · Subnets · Cloud NAT · WIF</span>
+              </button>
+              <button type="button" class="tf-layer-card" data-blast="platform">
+                <span class="tf-layer-card__code">10-platform / 中頻有狀態</span>
+                <span class="tf-layer-card__title">平台核心與資料庫層</span>
+                <span class="tf-layer-card__sub">GKE Cluster · Cloud SQL · Redis</span>
+              </button>
+              <button type="button" class="tf-layer-card" data-blast="workloads">
+                <span class="tf-layer-card__code">20-workloads / 高頻微服務</span>
+                <span class="tf-layer-card__title">應用專屬雲端資源</span>
+                <span class="tf-layer-card__sub">Cloud Run · Pub/Sub · GCS · App SA</span>
+              </button>
+            </div>
+
+            <div class="ka-inset" id="tf-blast-detail" aria-live="polite">
+              <div class="tf-toolbar" style="margin-bottom:0.45rem;">
+                <strong style="font-size:0.98rem;" id="tf-blast-title">層級標題</strong>
+                <span class="ka-tag ka-tag--accent tf-wrap-tag" id="tf-blast-freq">變動頻率</span>
+              </div>
+              <p style="margin:0 0 0.65rem;font-size:0.9rem;color:var(--ka-ink-2);" id="tf-blast-desc"></p>
+              <div style="font-family:var(--ka-font-mono);font-size:0.78rem;color:var(--ka-ink);" id="tf-blast-lookup"></div>
+            </div>
+
+            <div class="ka-callout ka-callout--tip" style="margin-top:0.9rem;">
+              <div class="ka-callout__title">跨 State 讀取資料建議：優先使用 <code>data</code> Source 而非 <code>terraform_remote_state</code></div>
+              <p>
+                當 <code>10-platform</code> 需要讀 <code>00-foundation</code> 建好的 VPC 時，優先用 <code>data "google_compute_network"</code> 直接向 GCP 查詢！<code>terraform_remote_state</code> 需要讓下游團隊擁有上游完整 State（包含敏感資料）的讀取權限，權限邊界較差。
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             05. Production Readiness Checklist
+             ================================================================ -->
+        <section id="sec-readiness" aria-labelledby="heading-readiness">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">05 / Production Readiness Checklist</span>
+            <h2 id="heading-readiness">GCP Terraform 上線前 8 項生產就緒檢核表</h2>
+            <p>
+              點擊勾選你目前的專案已經落實的項目，即時評估團隊目前的基礎設施治理成熟度與殘餘高風險缺口。
+            </p>
+          </div>
+
+          <div class="ka-card">
+            <div class="tf-toolbar">
+              <strong style="font-size:0.92rem;">即時就緒度評估（點擊下方項目切換狀態）</strong>
+              <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+                <button type="button" class="ka-btn ka-btn--ok ka-btn--sm" id="tf-check-all">✓ 全選示範 100%</button>
+                <button type="button" class="ka-btn ka-btn--sm" id="tf-check-reset">↺ 重設預設範例（5/8）</button>
+              </div>
+            </div>
+
+            <div class="ka-metric-grid">
+              <div class="ka-metric">
+                <div class="ka-metric__label">生產就緒總分</div>
+                <div class="ka-metric__value" id="tf-ready-score">—</div>
+                <div class="ka-metric__sub">滿分 100% 達生產標準</div>
+              </div>
+              <div class="ka-metric">
+                <div class="ka-metric__label">已完成防線</div>
+                <div class="ka-metric__value" id="tf-ready-count">—</div>
+                <div class="ka-metric__sub">共 8 項核心生產防線</div>
+              </div>
+              <div class="ka-metric">
+                <div class="ka-metric__label">當前風險評估</div>
+                <div class="ka-metric__value" id="tf-ready-level">—</div>
+                <div class="ka-metric__sub" id="tf-ready-advice">—</div>
+              </div>
+            </div>
+
+            <div class="tf-check-list" id="tf-check-list"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             06. Cloud Infrastructure Trilogy Bridge
+             ================================================================ -->
+        <section id="sec-trilogy" aria-labelledby="heading-trilogy">
+          <div class="ka-section-head">
+            <span class="ka-eyebrow">06 / Cloud-Native Trilogy Bridge</span>
+            <h2 id="heading-trilogy">雲端基礎設施三部曲：下一步往 Containers 與 Kubernetes 前進</h2>
+            <p>
+              在現代 GCP 雲原生團隊裡，Terraform、Containers 與 Kubernetes 各自承擔明確的一棒，合起來構成完整的交付流程：
+            </p>
+          </div>
+
+          <div class="ka-callout ka-callout--info tf-bridge-callout">
+            <div>
+              <div class="ka-callout__title">1. Terraform 建底座 → 2. Containers 打包應用 → 3. Kubernetes 跑排程</div>
+              <p>
+                你剛完成用 <strong>Terraform</strong> 在 GCP 建好 VPC、Artifact Registry 與 GKE 叢集；接下來可以前往 <strong>Containers Guide</strong> 理解容器與 Linux 核心原理，或直接前往 <strong>Kubernetes Guide</strong> 學習如何在建好的 GKE 內部署 Pod、Deployment、Gateway API 與 HPA！
+              </p>
+            </div>
+            <div class="tf-bridge-actions">
+              <a class="ka-btn ka-btn--sm" href="https://beexify.github.io/containers-guide/index.html">
+                前往 Containers Guide →
+              </a>
+              <a class="ka-btn ka-btn--primary ka-btn--sm" href="https://beexify.github.io/k8s-guide/index.html">
+                前往 Kubernetes Guide →
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="ka-pager-mount"></div>
+  <div id="ka-footer-mount"></div>
+
+  <script src="../../data/topics.js"></script>
+  <script src="../../site.config.js"></script>
+  <script src="https://beexify.github.io/framework/v1/registry.js"></script>
+  <script src="https://beexify.github.io/framework/v1/ka.js"></script>
+  <script src="./simulator.js"></script>
+</body>
+</html>

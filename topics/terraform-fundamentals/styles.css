@@ -1,0 +1,264 @@
+/* ==========================================================================
+   Lesson 01: Terraform Fundamentals — Tier 3 Interactive Stage Styles (.tf-*)
+   Zero bare element resets; strictly reads `--ka-*` design tokens.
+   ========================================================================== */
+
+.tf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.tf-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+
+.tf-compare-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  min-width: 0;
+}
+
+.tf-compare-col__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.tf-compare-col__title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+  margin: 0;
+}
+
+.tf-compare-result {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--ka-radius-sm);
+  border: 1px solid var(--ka-border);
+  background-color: var(--ka-surface);
+  font-size: 0.85rem;
+  color: var(--ka-ink-2);
+  line-height: 1.55;
+}
+
+.tf-compare-result--ok {
+  border-color: var(--ka-ok-border);
+  background-color: var(--ka-ok-soft);
+  color: var(--ka-ink);
+}
+
+.tf-compare-result--warn {
+  border-color: var(--ka-warn-border);
+  background-color: var(--ka-warn-soft);
+  color: var(--ka-ink);
+}
+
+.tf-compare-result--danger {
+  border-color: var(--ka-danger-border);
+  background-color: var(--ka-danger-soft);
+  color: var(--ka-ink);
+}
+
+.tf-compare-result strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.82rem;
+  font-family: var(--ka-font-mono);
+}
+
+/* 4-Layer Architecture Inspector */
+.tf-arch-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.tf-arch-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tf-arch-layer {
+  width: 100%;
+  text-align: left;
+  padding: 0.72rem 0.9rem;
+  border-radius: var(--ka-radius-sm);
+  border: 1px solid var(--ka-border-strong);
+  background-color: var(--ka-surface);
+  color: var(--ka-ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+}
+
+.tf-arch-layer:hover {
+  border-color: var(--ka-accent);
+  transform: translateX(2px);
+}
+
+.tf-arch-layer.is-active {
+  border-color: var(--ka-accent);
+  background-color: var(--ka-accent-soft);
+  box-shadow: 0 0 0 1px var(--ka-accent);
+}
+
+.tf-arch-layer.is-dimmed {
+  opacity: 0.42;
+}
+
+.tf-arch-layer__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.tf-arch-layer__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+}
+
+.tf-arch-layer__sub {
+  font-family: var(--ka-font-mono);
+  font-size: 0.74rem;
+  color: var(--ka-ink-2);
+}
+
+.tf-inspector {
+  padding: 1.05rem 1.15rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  border-left: 4px solid var(--ka-accent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.tf-inspector__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.tf-inspector__title {
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+}
+
+.tf-inspector__desc {
+  margin: 0;
+  color: var(--ka-ink-2);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.tf-inspector__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.tf-meta-box {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--ka-radius-sm);
+  background-color: var(--ka-surface);
+  border: 1px solid var(--ka-border);
+}
+
+.tf-meta-box span {
+  display: block;
+  font-size: 0.73rem;
+  color: var(--ka-muted);
+  margin-bottom: 0.15rem;
+}
+
+.tf-meta-box strong {
+  font-family: var(--ka-font-mono);
+  font-size: 0.79rem;
+  color: var(--ka-ink);
+  word-break: break-word;
+}
+
+.tf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+/* Plan Diff Diagnostic */
+.tf-diff-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.95rem;
+}
+
+.tf-diff-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.tf-diff-aside {
+  padding: 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.tf-diff-aside h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ka-ink);
+}
+
+.tf-diff-aside p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ka-ink-2);
+  line-height: 1.6;
+}
+
+@media (max-width: 920px) {
+  .tf-compare-grid,
+  .tf-arch-grid,
+  .tf-diff-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .tf-inspector__meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

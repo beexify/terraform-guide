@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-ka-accent="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terraform Interactive Guide · Terraform 基礎設施即程式碼互動圖解（GCP 實戰）</title>
+  <meta
+    name="description"
+    content="以 GCP 實戰場景、互動圖解與故障模擬打造的 Terraform 基礎設施即程式碼（IaC）靜態知識庫。"
+  />
+  <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="https://beexify.github.io/framework/v1/framework.css" />
+  <link rel="stylesheet" href="./shared/terraform.css" />
+</head>
+<body data-ka-base="." data-ka-page="home">
+  <div id="ka-header-mount"></div>
+
+  <main>
+    <section class="ka-hero ka-hero--center">
+      <div class="ka-container">
+        <span class="ka-eyebrow">Infrastructure as Code · GCP Edition</span>
+        <h1>Terraform 基礎設施即程式碼互動圖解</h1>
+        <p class="ka-lead">
+          以 <strong>GCP（VPC / GCE / GCS / GKE / Cloud SQL / WIF）</strong> 為主軸，透過第一性原理圖解、State 漂移沙盒與 CI/CD 故障劇本動畫，從 <code>HCL</code> 宣告式藍圖、<code>GCS Remote Backend</code> 鎖定、<code>DAG</code> 依賴圖到零靜態金鑰的生產級交付閉環一次掌握。
+        </p>
+        <div class="ka-hero__actions">
+          <a class="ka-btn ka-btn--primary" href="./topics/terraform-fundamentals/index.html">從第 1 課開始 →</a>
+          <a class="ka-btn" href="#roadmap-section">查看擴充路線圖</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ka-container tf-section" id="catalog-section" aria-labelledby="catalog-heading">
+      <div class="ka-section-head">
+        <span class="ka-eyebrow">Interactive Knowledge Catalog</span>
+        <h2 id="catalog-heading">已上線互動課程（4 課完整實戰）</h2>
+        <p>由 <code>data/topics.js</code> 統一驅動分類篩選與全站導覽；每課皆以 GCP <code>hashicorp/google ~> 6.0</code> 為範例並搭配瀏覽器端互動實驗。</p>
+      </div>
+
+      <div class="ka-filter-bar">
+        <div class="ka-filter-pills" id="tf-category-filters" role="group" aria-label="Terraform 主題分類篩選"></div>
+        <div class="ka-search">
+          <div class="ka-search__wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="search"
+              id="tf-search-input"
+              class="ka-search__input"
+              placeholder="搜尋主題、技術詞（如 State、GCS、for_each、WIF）"
+              aria-label="搜尋 Terraform 知識主題"
+            />
+          </div>
+          <span class="ka-count" id="tf-topic-count">—</span>
+        </div>
+      </div>
+
+      <div class="tf-topic-grid" id="tf-live-grid"></div>
+    </section>
+
+    <section class="ka-container tf-section" id="roadmap-section" aria-labelledby="roadmap-heading">
+      <div class="ka-section-head">
+        <span class="ka-eyebrow">Extensible Roadmap · Planned Modules</span>
+        <h2 id="roadmap-heading">未來擴充路線圖</h2>
+        <p>
+          知識庫採用模組化架構設計：日後擴充只需複製 <code>topics/_template/index.html</code> 並於 <code>data/topics.js</code> 將狀態切換為 <code>live</code>，導覽與目錄即自動同步上線。
+        </p>
+      </div>
+
+      <div class="ka-grid-3" id="tf-roadmap-grid"></div>
+
+      <div class="ka-callout ka-callout--info tf-bridge-callout">
+        <div>
+          <div class="ka-callout__title">雲端基礎設施三部曲：Terraform × Containers × Kubernetes</div>
+          <p>
+            Terraform 負責在 GCP 建置好 <strong>VPC、GCS、Cloud SQL 與 GKE 叢集底座</strong>；應用程式打包則依賴 <strong>Containers（OCI Image）</strong>，最後交由 <strong>Kubernetes</strong> 進行 Pod 調度與流量治理。
+          </p>
+        </div>
+        <div class="tf-bridge-actions">
+          <a class="ka-btn ka-btn--sm" href="https://beexify.github.io/containers-guide/index.html">
+            前往 Containers Guide →
+          </a>
+          <a class="ka-btn ka-btn--primary ka-btn--sm" href="https://beexify.github.io/k8s-guide/index.html">
+            前往 Kubernetes Guide →
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="ka-pager-mount"></div>
+  <div id="ka-footer-mount"></div>
+
+  <script src="./data/topics.js"></script>
+  <script src="./site.config.js"></script>
+  <script src="https://beexify.github.io/framework/v1/registry.js"></script>
+  <script src="https://beexify.github.io/framework/v1/ka.js"></script>
+  <script>
+    (function () {
+      var activeCategory = 'all';
+      var searchQuery = '';
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function buildBlueprintPreview(kind) {
+        if (kind === 'reconcile-loop') {
+          return (
+            '<svg viewBox="0 0 420 215" width="100%" role="img" aria-label="Terraform 宣告式調解循環圖：HCL Config 與 State 透過 Google Provider 建立 GCP 資源">' +
+              '<rect x="14" y="18" width="176" height="58" rx="7" fill="var(--ka-accent-soft)" stroke="var(--ka-accent-border)" stroke-width="1.5"/>' +
+              '<text x="102" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-accent)">HCL Config (.tf)</text>' +
+              '<text x="102" y="60" text-anchor="middle" font-size="9.5" fill="var(--ka-ink-2)">Desired State · 期望藍圖</text>' +
+
+              '<rect x="230" y="18" width="176" height="58" rx="7" fill="var(--ka-info-soft)" stroke="var(--ka-info-border)" stroke-width="1.5"/>' +
+              '<text x="318" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-info)">State (.tfstate)</text>' +
+              '<text x="318" y="60" text-anchor="middle" font-size="9.5" fill="var(--ka-ink-2)">Recorded Mapping · 帳本映射</text>' +
+
+              '<rect x="52" y="92" width="316" height="44" rx="7" fill="var(--ka-surface)" stroke="var(--ka-border-strong)" stroke-width="1.5"/>' +
+              '<text x="210" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-ink)">Terraform Core · Diff &amp; Graph Engine</text>' +
+              '<text x="210" y="127" text-anchor="middle" font-size="9" fill="var(--ka-muted)">plan (+ ~ -/+ -) ──▶ apply gRPC Calls</text>' +
+
+              '<rect x="14" y="152" width="392" height="48" rx="7" fill="var(--ka-ok-soft)" stroke="var(--ka-ok-border)" stroke-width="1.5"/>' +
+              '<text x="210" y="173" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-ok)">Google Provider (~&gt; 6.0) ──▶ GCP Cloud APIs</text>' +
+              '<text x="210" y="189" text-anchor="middle" font-size="9.5" fill="var(--ka-ink-2)">VPC · Subnet · GCE · GCS · GKE · Cloud SQL</text>' +
+            '</svg>'
+          );
+        }
+        if (kind === 'state-lock') {
+          return (
+            '<svg viewBox="0 0 420 215" width="100%" role="img" aria-label="GCS Remote Backend 三方調解與原生 .tflock 鎖定保護示意圖">' +
+              '<rect x="14" y="16" width="182" height="72" rx="7" fill="var(--ka-ok-soft)" stroke="var(--ka-ok-border)" stroke-width="1.5"/>' +
+              '<text x="105" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-ok)">Engineer A (CI)</text>' +
+              '<text x="105" y="55" text-anchor="middle" font-size="9.5" fill="var(--ka-ink)">取得鎖定 default.tflock</text>' +
+              '<text x="105" y="72" text-anchor="middle" font-size="9" fill="var(--ka-ok)">✓ 寫入 State v2</text>' +
+
+              '<rect x="224" y="16" width="182" height="72" rx="7" fill="var(--ka-danger-soft)" stroke="var(--ka-danger-border)" stroke-width="1.5"/>' +
+              '<text x="315" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-danger)">Engineer B (併發)</text>' +
+              '<text x="315" y="55" text-anchor="middle" font-size="9.5" fill="var(--ka-ink)">Lock 被佔用 · 遭拒絕</text>' +
+              '<text x="315" y="72" text-anchor="middle" font-size="9" fill="var(--ka-danger)">✕ 避免狀態覆寫毀損</text>' +
+
+              '<rect x="14" y="106" width="392" height="92" rx="7" fill="var(--ka-surface)" stroke="var(--ka-accent-border)" stroke-width="1.5"/>' +
+              '<text x="210" y="128" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-accent)">GCS Remote Backend (gs://tf-state-prod)</text>' +
+              '<rect x="28" y="140" width="172" height="44" rx="5" fill="var(--ka-recessed)" stroke="var(--ka-border)"/>' +
+              '<text x="114" y="159" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-ink)">default.tflock</text>' +
+              '<text x="114" y="174" text-anchor="middle" font-size="8.8" fill="var(--ka-muted)">GCS 原生原子鎖定</text>' +
+              '<rect x="218" y="140" width="174" height="44" rx="5" fill="var(--ka-recessed)" stroke="var(--ka-border)"/>' +
+              '<text x="305" y="159" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-ink)">Object Versioning</text>' +
+              '<text x="305" y="174" text-anchor="middle" font-size="8.8" fill="var(--ka-muted)">歷史版本隨時復原</text>' +
+            '</svg>'
+          );
+        }
+        if (kind === 'dag-graph') {
+          return (
+            '<svg viewBox="0 0 420 215" width="100%" role="img" aria-label="Terraform DAG 依賴圖自動並行 Wave 示意圖">' +
+              '<rect x="14" y="20" width="392" height="42" rx="7" fill="var(--ka-accent-soft)" stroke="var(--ka-accent-border)" stroke-width="1.5"/>' +
+              '<text x="210" y="45" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ka-accent)">Wave 1 · google_compute_network.vpc</text>' +
+
+              '<path d="M120 62 L80 86 M210 62 L210 86 M300 62 L340 86" stroke="var(--ka-border-strong)" stroke-width="1.5" fill="none"/>' +
+
+              '<rect x="14" y="88" width="122" height="46" rx="6" fill="var(--ka-info-soft)" stroke="var(--ka-info-border)"/>' +
+              '<text x="75" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 並行</text>' +
+              '<text x="75" y="124" text-anchor="middle" font-size="9" fill="var(--ka-ink)">subnet_app</text>' +
+
+              '<rect x="149" y="88" width="122" height="46" rx="6" fill="var(--ka-info-soft)" stroke="var(--ka-info-border)"/>' +
+              '<text x="210" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 並行</text>' +
+              '<text x="210" y="124" text-anchor="middle" font-size="9" fill="var(--ka-ink)">subnet_db</text>' +
+
+              '<rect x="284" y="88" width="122" height="46" rx="6" fill="var(--ka-info-soft)" stroke="var(--ka-info-border)"/>' +
+              '<text x="345" y="109" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-info)">Wave 2 · 並行</text>' +
+              '<text x="345" y="124" text-anchor="middle" font-size="9" fill="var(--ka-ink)">fw_https</text>' +
+
+              '<path d="M75 134 L125 156 M210 134 L295 156" stroke="var(--ka-border-strong)" stroke-width="1.5" fill="none"/>' +
+
+              '<rect x="34" y="156" width="166" height="42" rx="6" fill="var(--ka-ok-soft)" stroke="var(--ka-ok-border)"/>' +
+              '<text x="117" y="181" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-ok)">Wave 3 · gce_api (for_each)</text>' +
+
+              '<rect x="220" y="156" width="166" height="42" rx="6" fill="var(--ka-ok-soft)" stroke="var(--ka-ok-border)"/>' +
+              '<text x="303" y="181" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-ok)">Wave 3 · cloudsql_pg</text>' +
+            '</svg>'
+          );
+        }
+        if (kind === 'gitops-pipeline') {
+          return (
+            '<svg viewBox="0 0 420 215" width="100%" role="img" aria-label="GCP CI/CD GitOps 管線示意圖：PR 開啟到 OIDC WIF 短效權杖與受保護 Apply">' +
+              '<rect x="14" y="18" width="184" height="72" rx="7" fill="var(--ka-surface)" stroke="var(--ka-border-strong)" stroke-width="1.5"/>' +
+              '<text x="106" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ka-ink)">1. Pull Request (Plan)</text>' +
+              '<text x="106" y="57" text-anchor="middle" font-size="9.2" fill="var(--ka-ink-2)">fmt · validate · Trivy Scan</text>' +
+              '<text x="106" y="74" text-anchor="middle" font-size="9" fill="var(--ka-info)">唯讀 Plan SA (OIDC WIF)</text>' +
+
+              '<rect x="222" y="18" width="184" height="72" rx="7" fill="var(--ka-ok-soft)" stroke="var(--ka-ok-border)" stroke-width="1.5"/>' +
+              '<text x="314" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ka-ok)">2. Main Merge (Apply)</text>' +
+              '<text x="314" y="57" text-anchor="middle" font-size="9.2" fill="var(--ka-ink)">Peer Review + Env Gate</text>' +
+              '<text x="314" y="74" text-anchor="middle" font-size="9" fill="var(--ka-ok)">✓ 寫入對應 Project State</text>' +
+
+              '<rect x="14" y="108" width="392" height="90" rx="7" fill="var(--ka-accent-soft)" stroke="var(--ka-accent-border)" stroke-width="1.5"/>' +
+              '<text x="210" y="130" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ka-accent)">Workload Identity Federation · 零靜態 JSON 金鑰</text>' +
+              '<rect x="28" y="144" width="112" height="40" rx="5" fill="var(--ka-surface)" stroke="var(--ka-border)"/>' +
+              '<text x="84" y="168" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-ink)">my-app-dev</text>' +
+              '<rect x="154" y="144" width="112" height="40" rx="5" fill="var(--ka-surface)" stroke="var(--ka-border)"/>' +
+              '<text x="210" y="168" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-ink)">my-app-staging</text>' +
+              '<rect x="280" y="144" width="112" height="40" rx="5" fill="var(--ka-surface)" stroke="var(--ka-warn-border)"/>' +
+              '<text x="336" y="168" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ka-warn)">my-app-prod</text>' +
+            '</svg>'
+          );
+        }
+        return '';
+      }
+
+      function matchesFilters(item, q) {
+        var catOk = activeCategory === 'all' || item.category === activeCategory;
+        if (!catOk) return false;
+        if (!q) return true;
+        var haystack = [
+          item.title,
+          item.enTitle,
+          item.zhTitle,
+          item.subtitle,
+          item.categoryLabel,
+          item.summary,
+          (item.tags || []).join(' '),
+          (item.highlights || []).join(' ')
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.indexOf(q) !== -1;
+      }
+
+      function renderCategories() {
+        var container = document.getElementById('tf-category-filters');
+        var categories = window.TERRAFORM_CATEGORIES || [];
+        container.innerHTML = categories
+          .map(function (cat) {
+            var cls = 'ka-filter-pill' + (cat.id === activeCategory ? ' is-active' : '');
+            return (
+              '<button type="button" class="' + cls + '" data-category="' + esc(cat.id) + '">' +
+              esc(cat.label) +
+              '</button>'
+            );
+          })
+          .join('');
+
+        container.querySelectorAll('.ka-filter-pill').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activeCategory = btn.dataset.category;
+            renderCategories();
+            renderAll();
+          });
+        });
+      }
+
+      function resetFilters() {
+        activeCategory = 'all';
+        searchQuery = '';
+        var inputEl = document.getElementById('tf-search-input');
+        if (inputEl) inputEl.value = '';
+        renderCategories();
+        renderAll();
+      }
+
+      function renderAll() {
+        var catalog = window.TERRAFORM_CATALOG;
+        var liveAll = catalog ? catalog.getLiveTopics() : [];
+        var plannedAll = catalog ? catalog.getPlannedTopics() : [];
+
+        var q = searchQuery.trim().toLowerCase();
+        var liveFiltered = liveAll.filter(function (t) {
+          return matchesFilters(t, q);
+        });
+        var plannedFiltered = plannedAll.filter(function (t) {
+          return matchesFilters(t, q);
+        });
+
+        var countEl = document.getElementById('tf-topic-count');
+        if (countEl) {
+          countEl.textContent = '已上線 ' + liveFiltered.length + ' / ' + liveAll.length + '（路線圖 ' + plannedFiltered.length + '）';
+        }
+
+        var liveGrid = document.getElementById('tf-live-grid');
+        if (liveFiltered.length === 0) {
+          var hint =
+            plannedFiltered.length > 0
+              ? '此篩選條件目前有 ' + plannedFiltered.length + ' 篇「規劃中」擴充主題列於下方路線圖，尚無已上線章節。'
+              : '找不到符合「' + esc(searchQuery) + '」的 Terraform 主題。';
+          liveGrid.innerHTML =
+            '<div class="ka-card tf-empty-state">' +
+              '<p>' + hint + '</p>' +
+              '<button type="button" class="ka-btn ka-btn--sm" id="tf-btn-reset">顯示全部主題</button>' +
+            '</div>';
+          var resetBtn = document.getElementById('tf-btn-reset');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', resetFilters);
+          }
+        } else {
+          liveGrid.innerHTML = liveFiltered
+            .map(function (t, idx) {
+              var highlightsHtml = (t.highlights || [])
+                .map(function (item) {
+                  return '<li>' + esc(item) + '</li>';
+                })
+                .join('');
+
+              var tagsHtml = (t.tags || [])
+                .map(function (tag) {
+                  return '<span class="tf-tag-chip">' + esc(tag) + '</span>';
+                })
+                .join('');
+
+              return (
+                '<article class="ka-card ka-card--interactive tf-topic-card" data-topic="' + esc(t.slug) + '">' +
+                  '<div>' +
+                    '<div class="tf-topic-card__badges">' +
+                      '<span class="ka-tag ka-tag--accent">' + esc(t.categoryLabel) + '</span>' +
+                      '<span class="ka-tag ka-tag--ok">已上線</span>' +
+                      '<span class="ka-tag">' + esc(t.readTime) + '</span>' +
+                    '</div>' +
+                    '<h3 class="tf-topic-card__title">' + esc(t.shortTitle ? t.shortTitle.slice(0, 2) + ' · ' + t.title : t.title) + '</h3>' +
+                    '<div class="tf-topic-card__subtitle">' + esc(t.zhTitle) + '</div>' +
+                    '<p class="tf-topic-card__summary">' + esc(t.summary) + '</p>' +
+                    '<ul class="tf-topic-card__highlights">' + highlightsHtml + '</ul>' +
+                    '<div class="tf-tags">' + tagsHtml + '</div>' +
+                    '<a class="ka-btn ka-btn--primary" href="' + esc(t.path) + '">' +
+                      '<span>進入互動圖解頁</span>' +
+                      '<span aria-hidden="true">→</span>' +
+                    '</a>' +
+                  '</div>' +
+                  '<div class="tf-topic-card__preview">' +
+                    buildBlueprintPreview(t.previewKind) +
+                    '<div class="tf-topic-card__caption">' +
+                      '<span>LESSON #' + String(t.order ? t.order / 10 : idx + 1).padStart(2, '0') + ' · GCP 互動實驗</span>' +
+                      '<span>更新：' + esc(t.updatedAt) + '</span>' +
+                    '</div>' +
+                  '</div>' +
+                '</article>'
+              );
+            })
+            .join('');
+        }
+
+        var roadmapGrid = document.getElementById('tf-roadmap-grid');
+        if (plannedFiltered.length === 0) {
+          roadmapGrid.innerHTML =
+            '<div class="ka-card tf-empty-state" style="grid-column:1/-1;">' +
+              '<p>目前篩選條件下沒有符合的規劃中路線圖主題。</p>' +
+            '</div>';
+        } else {
+          roadmapGrid.innerHTML = plannedFiltered
+            .map(function (t) {
+              var tagsHtml = (t.tags || [])
+                .map(function (tag) {
+                  return '<span class="tf-tag-chip">' + esc(tag) + '</span>';
+                })
+                .join('');
+              return (
+                '<article class="ka-card tf-roadmap-card" data-planned="' + esc(t.slug) + '">' +
+                  '<div>' +
+                    '<div class="tf-roadmap-card__head">' +
+                      '<span class="ka-tag ka-tag--accent">' + esc(t.categoryLabel) + '</span>' +
+                      '<span class="ka-tag">規劃中</span>' +
+                    '</div>' +
+                    '<div class="tf-roadmap-card__order" style="margin-top:0.65rem;">NEXT TOPIC · #' + esc(String(t.order / 10).padStart(2, '0')) + '</div>' +
+                    '<h3 class="tf-roadmap-card__title" style="margin-top:0.2rem;">' + esc(t.title) + '</h3>' +
+                    '<p class="tf-roadmap-card__sub" style="margin-top:0.3rem;">' + esc(t.zhTitle) + '</p>' +
+                    '<p class="tf-roadmap-card__desc" style="margin-top:0.5rem;">' + esc(t.summary) + '</p>' +
+                  '</div>' +
+                  '<div class="tf-tags" style="margin-bottom:0;">' + tagsHtml + '</div>' +
+                '</article>'
+              );
+            })
+            .join('');
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        renderCategories();
+        renderAll();
+
+        var searchEl = document.getElementById('tf-search-input');
+        if (searchEl) {
+          searchEl.addEventListener('input', function () {
+            searchQuery = searchEl.value;
+            renderAll();
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,258 @@
+/* ==========================================================================
+   Lesson 03: HCL, DAG & Modules — Tier 3 Interactive Stage Styles (.tf-*)
+   Zero bare element resets; strictly reads `--ka-*` design tokens.
+   ========================================================================== */
+
+.tf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.tf-dag-nodes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+}
+
+.tf-dag-node-detail {
+  margin-top: 0.7rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--ka-radius-sm);
+  background-color: var(--ka-surface);
+  border: 1px solid var(--ka-border);
+  font-size: 0.86rem;
+  color: var(--ka-ink-2);
+}
+
+.tf-dag-node-detail strong {
+  color: var(--ka-ink);
+  font-family: var(--ka-font-mono);
+}
+
+/* count vs for_each Sandbox */
+.tf-iter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-recessed);
+  border: 1px solid var(--ka-border);
+  margin-bottom: 1rem;
+}
+
+.tf-subnet-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.tf-subnet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.68rem;
+  border-radius: 6px;
+  background-color: var(--ka-surface);
+  border: 1px solid var(--ka-border-strong);
+  font-family: var(--ka-font-mono);
+  font-size: 0.79rem;
+  color: var(--ka-ink);
+}
+
+.tf-subnet-chip__rm {
+  border: none;
+  background: var(--ka-danger-soft);
+  color: var(--ka-danger);
+  border-radius: 4px;
+  padding: 0.1rem 0.42rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tf-subnet-chip__rm:hover {
+  background: var(--ka-danger);
+  color: var(--ka-accent-fg);
+}
+
+.tf-iter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.tf-iter-col {
+  padding: 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.tf-iter-col__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.tf-iter-col__title {
+  font-family: var(--ka-font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+  margin: 0;
+}
+
+.tf-iter-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tf-iter-row {
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--ka-radius-sm);
+  border: 1px solid var(--ka-border);
+  background-color: var(--ka-surface);
+  font-family: var(--ka-font-mono);
+  font-size: 0.76rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.tf-iter-row--ok {
+  border-color: var(--ka-ok-border);
+  background-color: var(--ka-ok-soft);
+}
+
+.tf-iter-row--warn {
+  border-color: var(--ka-warn-border);
+  background-color: var(--ka-warn-soft);
+}
+
+.tf-iter-row--danger {
+  border-color: var(--ka-danger-border);
+  background-color: var(--ka-danger-soft);
+}
+
+.tf-iter-row--info {
+  border-color: var(--ka-info-border);
+  background-color: var(--ka-info-soft);
+}
+
+.tf-iter-row__addr {
+  font-weight: 700;
+  color: var(--ka-ink);
+  word-break: break-all;
+}
+
+.tf-iter-row__status {
+  color: var(--ka-ink-2);
+}
+
+/* Module Data Flow Inspector */
+.tf-mod-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.tf-mod-btn {
+  text-align: left;
+  padding: 0.65rem 0.78rem;
+  border-radius: var(--ka-radius-sm);
+  border: 1px solid var(--ka-border-strong);
+  background-color: var(--ka-surface);
+  color: var(--ka-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tf-mod-btn:hover {
+  border-color: var(--ka-accent);
+}
+
+.tf-mod-btn.is-active {
+  border-color: var(--ka-accent);
+  background-color: var(--ka-accent-soft);
+  box-shadow: 0 0 0 1px var(--ka-accent);
+}
+
+.tf-mod-btn__num {
+  font-family: var(--ka-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ka-accent);
+}
+
+.tf-mod-btn__name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ka-ink);
+}
+
+.tf-mod-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.tf-mod-summary {
+  padding: 0.95rem 1rem;
+  border-radius: var(--ka-radius-md);
+  background-color: var(--ka-canvas);
+  border: 1px solid var(--ka-border);
+  border-left: 4px solid var(--ka-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.tf-mod-tree {
+  font-family: var(--ka-font-mono);
+  font-size: 0.77rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--ka-radius-sm);
+  background-color: var(--ka-recessed);
+  border: 1px solid var(--ka-border);
+  color: var(--ka-ink-2);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+@media (max-width: 960px) {
+  .tf-iter-grid,
+  .tf-mod-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tf-mod-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .tf-mod-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
