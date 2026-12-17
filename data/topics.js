@@ -29,7 +29,7 @@
       title: 'Terraform 核心原理與全景入門',
       enTitle: 'Terraform Fundamentals',
       zhTitle: '宣告式 IaC、Core × Provider 架構與 Init/Plan/Apply 工作流',
-      subtitle: '徹底擺脫 ClickOps：看懂宣告式藍圖如何透過 Provider 與 State 調解出可控的 GCP 基礎設施',
+      subtitle: '徹底擺脫 ClickOps：看懂宣告式藍圖如何透過 Provider 與 State 協調收斂出可控的 GCP 基礎設施',
       summary:
         '從人工點擊 Console 的痛點出發，透過宣告式 HCL vs 命令式 gcloud 腳本並排模擬、5 層架構點擊檢視器、5 階段核心工作流 Canvas 動畫與 Plan Diff（+ / ~ / -/+ / -）符號診斷器，建立穩固的第一性原理心智模型。',
       path: 'topics/terraform-fundamentals/index.html',
@@ -55,7 +55,7 @@
       shortTitle: '02 State 與 GCS 協作',
       title: 'State 狀態機制、Remote Backend 與漂移治理',
       enTitle: 'State & Remote Backends',
-      zhTitle: '三方調解機制、Config Drift 偵測與 GCS 原生 State Lock 實戰',
+      zhTitle: '三方比對收斂機制、Config Drift 偵測與 GCS 原生 State Lock 實戰',
       subtitle: '為什麼 Terraform 一定要有 State 帳本？多人同時 Apply 要如何靠 GCS 鎖定避免狀態毀損？',
       summary:
         '透過 Config × State × GCP 雲端實況三方沙盒，親手注入 Console 手改漂移（Drift）、誤刪資源與資源改名事件；搭配 GCS Remote Backend 原生 .tflock 鎖定動畫與現代 import / moved / removed 區塊工具箱，掌握團隊零衝突協作關鍵。',
@@ -85,7 +85,7 @@
       zhTitle: '資源依賴圖自動平行、for_each 穩定鍵值與 GCP Module 封裝邊界',
       subtitle: '為什麼刪掉陣列中間一個 Subnet，count 會害你重蓋後面所有機器？',
       summary:
-        '深入拆解 Terraform 如何自動建構 Resource Graph（DAG）並排程平行建置；親手在 count vs for_each 實測室刪除中間 Subnet 觀察索引位移災難，並掌握 lifecycle 防護條件與可複用的 GCP VPC Module 介面設計。',
+        '深入拆解 Terraform 如何自動建構 Resource Graph（DAG）並排程平行建置；親手在 count vs for_each 實測室刪除中間 Subnet 觀察索引位移災難，並掌握 lifecycle 防護條件與可重複使用的 GCP VPC Module 介面設計。',
       path: 'topics/hcl-and-modules/index.html',
       previewKind: 'dag-graph',
       tags: ['HCL', 'DAG Graph', 'count vs for_each', 'lifecycle', 'GCP Modules'],

@@ -31,14 +31,14 @@
           <span class="ka-tag ka-tag--info">GCP · hashicorp/google ~&gt; 6.0</span>
         </div>
         <h1>Terraform 核心原理與全景入門</h1>
-        <div class="ka-hero__subtitle">宣告式 IaC、Core × Google Provider 架構與 Init / Plan / Apply 調解循環</div>
+        <div class="ka-hero__subtitle">宣告式 IaC、Core × Google Provider 架構與 Init / Plan / Apply 收斂循環</div>
         <p class="ka-lead">
           當團隊靠人工在 GCP Console 點擊滑鼠（ClickOps）建立 VPC、Firewall 與 GCE 主機時，開發環境與正式環境很快就會出現無法追查的差異。這一課透過 4 組互動實驗，帶你從底層看懂 Terraform 如何把基礎設施變成可版控、可預覽、可重複驗證的程式碼。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
           <span class="ka-formula__label">核心公式</span>
-          <span>Terraform 本質 ＝ 宣告式 HCL 藍圖（Desired）＋ State 帳本映射（Recorded）＋ Provider API 調解引擎（Reconcile）</span>
+          <span>Terraform 本質 ＝ 宣告式 HCL 藍圖（Desired）＋ State 帳本對應（Recorded）＋ Provider API 協調收斂引擎（Reconcile）</span>
         </div>
 
         <div class="ka-hero__actions">
@@ -352,7 +352,7 @@
                 <tr>
                   <td><code>-/+</code></td>
                   <td><strong>Destroy and Replace</strong>（先刪再建）</td>
-                  <td><strong>高風險中斷！</strong>舊資源先毀損才建新資源，可能掉資料或斷線</td>
+                  <td><strong>高風險中斷！</strong>舊資源先刪除才建新資源，可能掉資料或斷線</td>
                   <td>更改 GCE <code>zone</code>、<code>boot_disk</code> 開機映像檔，或 Cloud SQL <code>name</code> / <code>region</code></td>
                 </tr>
                 <tr>

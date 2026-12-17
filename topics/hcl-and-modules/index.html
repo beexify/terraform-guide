@@ -6,7 +6,7 @@
   <title>HCL 語法、DAG 依賴圖與模組化設計 · Terraform Interactive Guide</title>
   <meta
     name="description"
-    content="深入拆解 Terraform DAG 自動平行機制、count 索引位移災難 vs for_each 穩定鍵值實測、lifecycle 防護與可複用 GCP Module 設計。"
+    content="深入拆解 Terraform DAG 自動平行機制、count 索引位移災難 vs for_each 穩定鍵值實測、lifecycle 防護與可重複使用 GCP Module 設計。"
   />
   <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -118,10 +118,10 @@
               <span class="ka-code__title">data_and_locals.tf（唯讀查詢 GCP 專案資訊與推導統一標籤）</span>
             </div>
             <div class="ka-code__body">
-<pre><code><span class="tok-cmt"># 唯讀查詢當前 GCP Project 編號（用來組 WIF 或預設 Service Account 名稱）</span>
+<pre><code><span class="tok-cmt"># 唯讀查詢目前 GCP Project 編號（用來組 WIF 或預設 Service Account 名稱）</span>
 <span class="tok-kw">data</span> <span class="tok-type">"google_project"</span> <span class="tok-str">"current"</span> {}
 
-<span class="tok-cmt"># 唯讀查詢 asia-east1 區域內可用 Zones</span>
+<span class="tok-cmt"># 唯讀查詢 asia-east1 Region 內可用的 Zones</span>
 <span class="tok-kw">data</span> <span class="tok-type">"google_compute_zones"</span> <span class="tok-str">"available"</span> {
   region = <span class="tok-str">"asia-east1"</span>
 }
@@ -163,7 +163,7 @@
 
             <div class="ka-stage">
               <div class="ka-legend">
-                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>當前 Wave 平行建立中</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-accent)"></span>目前 Wave 平行建立中</span>
                 <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-ok)"></span>已完成建置</span>
                 <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-warn)"></span>受人為 depends_on 強制循序</span>
                 <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-border-strong)"></span>等待上游完成</span>
@@ -259,7 +259,7 @@
             <span class="ka-eyebrow">04 / Lifecycle Controls &amp; Validations</span>
             <h2 id="heading-lifecycle"><code>lifecycle</code> 元參數：替關鍵資源加上安全氣囊</h2>
             <p>
-              除了預設的 CRUD 調解行為，Terraform 提供四種 <code>lifecycle</code> 規則來防止資料庫被刪、零停機替換，或讓出部分欄位給 GCP Autoscaler 動態調整。
+              除了預設的 CRUD 收斂行為，Terraform 提供四種 <code>lifecycle</code> 規則來防止資料庫被刪、零停機替換，或讓出部分欄位給 GCP Autoscaler 動態調整。
             </p>
           </div>
 
@@ -290,7 +290,7 @@
               </div>
               <h3><code>ignore_changes = [node_count]</code></h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                當 GKE Node Pool 啟用 Cluster Autoscaler 或 Cloud Run 由流量自動擴縮執行個體數時，忽略該欄位避免每次 <code>terraform apply</code> 把線上自動擴張出來的節點打回初始值。
+                當 GKE Node Pool 啟用 Cluster Autoscaler 或 Cloud Run 由流量自動擴縮執行個體數時，忽略該欄位避免每次 <code>terraform apply</code> 把線上自動擴張出來的節點重設回初始值。
               </p>
             </article>
 
@@ -396,7 +396,7 @@
             <span class="ka-eyebrow">06 / Production GCP VPC Module Example</span>
             <h2 id="heading-module-code">實戰完整範本：可直接複製使用的 GCP VPC Module</h2>
             <p>
-              結合 <code>variable validation</code>、<code>for_each</code> Subnets 映射與清晰的 <code>outputs</code>，打造企業標準網路元件。
+              結合 <code>variable validation</code>、<code>for_each</code> Subnets 對應與清晰的 <code>outputs</code>，打造企業標準網路元件。
             </p>
           </div>
 

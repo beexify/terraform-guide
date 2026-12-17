@@ -92,11 +92,11 @@
         '  name                      = "web-01"\n' +
         '- machine_type              = "e2-medium"\n' +
         '+ machine_type              = "e2-standard-2"\n' +
-        '  allow_stopping_for_update = true\n' +
+        '  allow_stopping_for_update = true  # 允許更新規格時自動短暫停機\n' +
         '}',
       decTone: 'ok',
       decResultTitle: 'terraform plan：~ 1 to change（自動停機升規再啟動）',
-      decResult: '只改一行目標規格，Provider 自動編排 stop → setMachineType → start，且藍圖永遠與真實環境同步。'
+      decResult: '只改一行目標規格，Provider 自動依序執行 stop → setMachineType → start，且藍圖永遠與真實環境同步。'
     },
     cleanup: {
       title: '情境 4：專案不再需要某條舊的測試防火牆規則（allow-temp-ssh）',
@@ -185,10 +185,10 @@
       chips: ['需納入 Git 版控', '與檔名拆分無關', '宣告目標而非步驟']
     },
     core: {
-      title: '2. Terraform Core（核心圖論與調解引擎）',
+      title: '2. Terraform Core（核心圖論與協調引擎）',
       badge: '執行大腦 · DAG & Diff',
       badgeClass: 'ka-tag--info',
-      desc: '由 Go 編譯而成的 terraform 單一執行檔。負責四大核心任務：讀取並插值變數、向遠端 State 取得上次紀錄並刷新雲端狀態、建立資源依賴圖（DAG）以決定平行順序，以及計算出要給工程師審核的 Execution Plan。',
+      desc: '由 Go 編譯而成的 terraform 單一執行檔。負責四大核心任務：讀取並插值變數、向遠端 State 取得上次紀錄並重新同步雲端狀態、建立資源依賴圖（DAG）以決定平行順序，以及計算出要給工程師審核的 Execution Plan。',
       proto: '透過本機 gRPC IPC 驅動各個 Provider',
       artifact: 'terraform 二進位檔（>= 1.9）',
       chips: ['不直接寫死各家雲端 API', '負責計算 + / ~ / -/+ Diff', '自動平行無相依資源']
@@ -206,7 +206,7 @@
       title: '4. State Ledger（terraform.tfstate 狀態帳本）',
       badge: 'Recorded State · 記憶核心',
       badgeClass: 'ka-tag--warn',
-      desc: 'Terraform 唯一知道「HCL 裡的 google_compute_network.app_vpc 對應到 GCP 上哪一條實際資源路徑（self_link）」的帳本。缺少這份映射表，Terraform 就無法判斷要原地修改還是新建資源，也無法得知哪些過時資源需要刪除。',
+      desc: 'Terraform 唯一知道「HCL 裡的 google_compute_network.app_vpc 對應到 GCP 上哪一條實際資源路徑（self_link）」的帳本。缺少這份對應表，Terraform 就無法判斷要原地修改還是新建資源，也無法得知哪些過時資源需要刪除。',
       proto: 'JSON 格式（團隊必存 GCS Remote Backend）',
       artifact: 'terraform.tfstate / GCS default.tflock',
       chips: ['絕對不可放進 Git（含明文敏感資料）', '團隊需用 GCS Backend 原生鎖定', '第 2 課深入拆解']
@@ -320,7 +320,7 @@
     },
     {
       title: 'Step 4 · terraform apply（依 DAG 平行執行並寫入 State）',
-      badge: '4 / 5 · 調解套用生效',
+      badge: '4 / 5 · 套用變更生效',
       tone: 'ok',
       desc: '確認 Plan 無誤後，Core 依照 DAG 依賴圖自動平行呼叫 Google Provider API：先建 VPC，完成後同時建立 Subnet 與 GCS Bucket，最後把每個資源的真實 GCP ID 與屬性完整寫回 State 帳本。',
       impact: '在正式 CI/CD 流程中，執行 terraform apply "tfplan" 能確保套用的內容與剛才 PR 審查的 Plan 100% 一致。',
@@ -745,11 +745,11 @@
     },
     replace: {
       summary: 'Plan: 1 to add, 0 to change, 1 to destroy.',
-      title: '-/+ 先毀損後重建（Destroy & Replace）',
+      title: '-/+ 先刪再建（Destroy & Replace）',
       risk: '高風險 · 必定停機且磁碟可能遺失',
       riskClass: 'ka-tag--danger',
       explain:
-        'GCP VM 的 zone（可用區）一旦建立就無法原地移動。注意右側的 # forces replacement 標記：Terraform 預設會先徹底刪除舊 VM，再於新可用區建出新 VM！',
+        'GCP VM 的 zone（區域）一旦建立就無法原地移動。注意右側的 # forces replacement 標記：Terraform 預設會先徹底刪除舊 VM，再於新 Zone 建出新 VM！',
       advice:
         '只要在 PR 看到非預期的 -/+（特別是在資料庫或有狀態 VM 上），請立刻攔阻並確認是否可改用快照遷移或藍綠切換。',
       lines: [

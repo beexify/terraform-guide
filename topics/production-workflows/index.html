@@ -33,7 +33,7 @@
         <h1>多環境架構、安全權限與生產 CI/CD 實戰</h1>
         <div class="ka-hero__subtitle">Blast Radius 爆炸半徑隔離、無靜態金鑰 WIF 與 GitOps PR 審核流程</div>
         <p class="ka-lead">
-          真正進入多人團隊與正式環境後，最大的挑戰不再是「寫出 HCL」，而是「改 dev 時會不會不小心炸掉 prod？」以及「如何徹底拔掉容易外洩的 Service Account JSON 金鑰」。這一課用 3 組實戰演練帶你建立生產級 IaC 防線。
+          真正進入多人團隊與正式環境後，最大的挑戰不再是「寫出 HCL」，而是「改 dev 時會不會不小心炸掉 prod？」以及「如何徹底拔掉容易外洩的 Service Account JSON 金鑰」。這一課透過多環境選型、3 組 CI/CD 劇本動畫與上線就緒檢核表，帶你建立生產級 IaC 防線。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
@@ -80,7 +80,7 @@
               <div class="ka-segmented" id="tf-env-strategy-group" role="group" aria-label="多環境隔離策略切換">
                 <button type="button" class="ka-segmented__btn is-active" data-env-strat="dirs">1. 目錄隔離 ＋ 獨立 GCP Project（推薦）</button>
                 <button type="button" class="ka-segmented__btn" data-env-strat="workspaces">2. Terraform Workspaces</button>
-                <button type="button" class="ka-segmented__btn" data-env-strat="terragrunt">3. Terragrunt 分層編排</button>
+                <button type="button" class="ka-segmented__btn" data-env-strat="terragrunt">3. Terragrunt 分層管理</button>
               </div>
             </div>
 
@@ -250,6 +250,7 @@
 
   <span class="tok-cmt"># 關鍵防護：只信任自己組織內的特定 Repo！</span>
   attribute_condition = <span class="tok-str">"assertion.repository == 'beexify/infra-gcp'"</span>
+  <span class="tok-cmt"># 進階分權：於 tf-apply-rw SA 的 roles/iam.workloadIdentityUser 綁定再限制 attribute.ref == 'refs/heads/main'</span>
 }</code></pre>
                 </div>
               </div>
@@ -380,7 +381,7 @@
                 <div class="ka-metric__sub">共 8 項核心生產防線</div>
               </div>
               <div class="ka-metric">
-                <div class="ka-metric__label">當前風險評估</div>
+                <div class="ka-metric__label">目前風險評估</div>
                 <div class="ka-metric__value" id="tf-ready-level">—</div>
                 <div class="ka-metric__sub" id="tf-ready-advice">—</div>
               </div>

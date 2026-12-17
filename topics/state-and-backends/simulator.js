@@ -92,9 +92,10 @@
       var hclChanged = state.hcl.machine !== BASELINE.hcl.machine || state.hcl.addr !== BASELINE.hcl.addr;
       var gcpDrift = !state.gcp.exists || state.gcp.ports !== BASELINE.gcp.ports;
       var stateRefreshedDrift = state.planned && (state.tfstate.ports !== BASELINE.state.ports || !state.tfstate.exists);
+      var stateMovedOk = state.planned && state.tfstate.addr !== BASELINE.state.addr;
 
       cardHcl.className = 'tf-world-card' + (hclChanged ? ' is-changed' : '');
-      cardState.className = 'tf-world-card' + (stateRefreshedDrift ? (!state.tfstate.exists ? ' is-danger' : ' is-changed') : '');
+      cardState.className = 'tf-world-card' + (stateRefreshedDrift ? (!state.tfstate.exists ? ' is-danger' : ' is-changed') : stateMovedOk ? ' is-ok' : '');
       cardGcp.className = 'tf-world-card' + (!state.gcp.exists ? ' is-danger' : gcpDrift ? ' is-changed' : ' is-ok');
 
       badgeHcl.textContent = hclChanged ? '已修改藍圖' : '期望藍圖';
@@ -113,7 +114,7 @@
         kvRow('moved_block', state.hasMoved ? 'web → api_v2' : '無', state.hasMoved ? 'ok' : '');
 
       kvState.innerHTML =
-        kvRow('address', state.tfstate.exists ? state.tfstate.addr : '(removed on refresh)', !state.tfstate.exists ? 'danger' : '') +
+        kvRow('address', state.tfstate.exists ? state.tfstate.addr : '(removed on refresh)', !state.tfstate.exists ? 'danger' : stateMovedOk ? 'ok' : '') +
         kvRow('gcp_id', state.tfstate.exists ? state.tfstate.id : 'null', !state.tfstate.exists ? 'danger' : '') +
         kvRow('machine_type', state.tfstate.exists ? state.tfstate.machine : 'null', '') +
         kvRow('fw_ports', state.tfstate.exists ? state.tfstate.ports : 'null', state.tfstate.ports !== BASELINE.state.ports ? 'warn' : '');
@@ -134,7 +135,7 @@
         calloutBody.textContent =
           state.scenario === 'clean'
             ? '目前 Config、State 與 GCP 雲端實況完全一致，按下「執行 Refresh & Plan」驗證 No changes。'
-            : '你已經改變了其中一方的狀態。點擊「▶ 執行 Refresh & Plan」，觀察 Terraform 如何先向 GCP 刷新 State，再精準計算出差異！';
+            : '你已經改變了其中一方的狀態。點擊「▶ 執行 Refresh & Plan」，觀察 Terraform 如何先透過 Refresh 向 GCP 同步最新狀態至 State，再精準計算出差異！';
         return;
       }
 
@@ -159,7 +160,7 @@
         ];
         callout.className = 'ka-callout ka-callout--info';
         calloutTitle.textContent = '標準變更流程：Config 帶動雲端更新';
-        calloutBody.textContent = '這是最健康的日常開發節奏：我們只改了 HCL，Refresh 確認雲端與 State 吻合後，Plan 精準產出原地升級計畫。';
+        calloutBody.textContent = '這是最健康的日常開發節奏：我們只改了 HCL，Refresh 確認雲端與 State 吻合後，Plan 精準產出原地升級計畫（已設定 allow_stopping_for_update = true）。';
       } else if (state.scenario === 'console-drift') {
         planStatus.textContent = 'Note: Objects have changed outside of Terraform · Plan: 0 to add, 1 to change, 0 to destroy.';
         lines = [
@@ -195,7 +196,7 @@
             { cls: 'tf-diff-add', text: 'No changes. Zero GCP API write calls! 線上 VM 零停機。' }
           ];
           callout.className = 'ka-callout ka-callout--ok';
-          calloutTitle.textContent = '加上 moved {} 成功救場！僅改帳本地址、GCP 零重啟';
+          calloutTitle.textContent = '加上 moved {} 成功化解重建！僅改帳本位址、GCP 零停機';
           calloutBody.textContent = '有了 moved {} 區塊，Terraform 知道 api_v2 就是原本的 vm-web-8412，只更新 State 裡的邏輯名稱，完全不會砍掉或影響運作中的主機。';
         } else {
           planStatus.textContent = 'Plan: 1 to add, 0 to change, 1 to destroy. (危險！改名變成砍舊建新)';
@@ -302,7 +303,7 @@
         badge: '5 / 5 · 無法復原風險',
         tone: 'danger',
         desc: '下一次 A 再跑 apply 時，Terraform 看帳本以為 Firewall 不存在又試圖重開（因名稱重複發生錯誤）；更糟的是若兩人互刪資源，會把關鍵帳本永久洗掉。',
-        impact: '結論：只要超過 1 個人或有 CI/CD，就絕對不能使用沒有 Lock 保護的本地或無鎖定儲存。',
+        impact: '結論：只要超過 1 個人或有 CI/CD，就絕對不能使用沒有 Lock 保護的本機或無鎖定儲存。',
         log: '[t=15s] Next plan fails: google_compute_firewall already exists (orphaned in GCP).'
       }
     ],
@@ -445,7 +446,7 @@
           : '已釋放鎖定 ✓'
         : stepIdx <= 2
         ? '寫入 fw-rule'
-        : '已被 B 覆蓋記錄！';
+        : '已被 B 覆蓋紀錄！';
 
       var bSub = isGcs
         ? stepIdx === 1 || stepIdx === 2
@@ -476,8 +477,12 @@
       if (isMobile) {
         var mPad = 12;
         var mW = w - mPad * 2;
+        var mAStroke = !isGcs && stepIdx >= 3 ? p.warn : p.ok;
+        var mAFill = !isGcs && stepIdx >= 3 ? p.warnSoft : p.okSoft;
+        var mBStroke = isGcs ? (stepIdx === 1 || stepIdx === 2 ? p.danger : stepIdx === 4 ? p.ok : p.warn) : stepIdx >= 3 ? p.danger : p.warn;
+        var mBFill = isGcs ? (stepIdx === 1 || stepIdx === 2 ? p.dangerSoft : stepIdx === 4 ? p.okSoft : p.warnSoft) : stepIdx >= 3 ? p.dangerSoft : p.warnSoft;
         var boxes = [
-          { title: 'Engineer A (新增 Firewall)', sub: aSub, stroke: p.ok, fill: p.okSoft },
+          { title: 'Engineer A (新增 Firewall)', sub: aSub, stroke: mAStroke, fill: mAFill },
           {
             title: isGcs ? 'GCS Backend (default.tflock)' : '無鎖 State 檔案 (覆寫危機)',
             sub: stateSub,
@@ -487,8 +492,8 @@
           {
             title: 'Engineer B (新增 GCS Bucket)',
             sub: bSub,
-            stroke: isGcs ? (stepIdx === 1 || stepIdx === 2 ? p.danger : stepIdx === 4 ? p.ok : p.warn) : stepIdx >= 3 ? p.danger : p.warn,
-            fill: isGcs ? (stepIdx === 1 || stepIdx === 2 ? p.dangerSoft : stepIdx === 4 ? p.okSoft : p.warnSoft) : stepIdx >= 3 ? p.dangerSoft : p.warnSoft
+            stroke: mBStroke,
+            fill: mBFill
           }
         ];
 
@@ -512,8 +517,8 @@
           ctx.fillText(boxes[i].sub, mPad + 12, by + 52, mW - 24);
         }
 
-        drawLineArrow(ctx, w / 2, 90, w / 2, 122, p.ok, 'A', p);
-        drawLineArrow(ctx, w / 2, 230, w / 2, 198, !isGcs || stepIdx === 1 ? p.danger : p.ok, 'B', p);
+        drawLineArrow(ctx, w / 2, 90, w / 2, 122, mAStroke, 'A', p);
+        drawLineArrow(ctx, w / 2, 230, w / 2, 198, mBStroke, 'B', p);
         return;
       }
 
@@ -722,7 +727,7 @@
         '  to = google_storage_bucket.legacy_uploads\n' +
         '  id = "my-gcp-demo-legacy-uploads"\n' +
         '}\n\n' +
-        '# 執行這行可讓 Terraform 自動生成對應 HCL 供審查：\n' +
+        '# 執行這行可讓 Terraform 自動產生對應 HCL 供審查：\n' +
         '# $ terraform plan -generate-config-out=generated_bucket.tf'
     },
     moved: {
@@ -743,7 +748,7 @@
       title: '3. 不再讓 Terraform 管某資源，但要「保留」GCP 雲端實體',
       badge: '推薦：removed {} 區塊（TF 1.7+）',
       badgeClass: 'ka-tag--warn',
-      desc: '例如想把某個 GKE Workload 交棒給 Argo CD 管理，或想保留資料表不再受特定專案週期影響。如果直接刪掉 resource 區塊會害 GCP 實體被砍！用 removed { lifecycle { destroy = false } } 可乾淨從 State 移出而不破壞雲端。',
+      desc: '例如想把某個 GKE Workload 交棒給 Argo CD 管理，或想保留共享資料庫與 GCS Bucket 不再受特定專案週期影響。如果直接刪掉 resource 區塊會害 GCP 實體被砍！用 removed { lifecycle { destroy = false } } 可乾淨從 State 移出而不破壞雲端。',
       modern: 'removed {} ＋ lifecycle { destroy = false }，有完整 PR 審查紀錄',
       legacy: 'terraform state rm google_storage_bucket.shared_data',
       filename: 'detach.tf',
@@ -756,7 +761,7 @@
         '}'
     },
     unlock: {
-      title: '4. CI Runner 突然斷電崩潰，GCS 留下卡死的 .tflock',
+      title: '4. CI Runner 突然斷電當機，GCS 留下卡死的 .tflock',
       badge: '緊急處置：確認無執行中任務後 force-unlock',
       badgeClass: 'ka-tag--danger',
       desc: '若執行中行程意外被 kill -9 或網路斷線，來不及清除 default.tflock，後續人員就會一直被鎖住。確認所有 CI 工作流與同事都沒有在跑 apply 後，再使用錯誤訊息提供的 Lock ID 解鎖。',

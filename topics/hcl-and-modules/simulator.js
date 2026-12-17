@@ -118,7 +118,7 @@
         title: 'Wave 3 · gce_api 與 cloudsql_pg「雙路平行部署」',
         badge: 'Wave 3 / 4 · 2 資源平行',
         tone: 'ok',
-        desc: '計算節點與最耗時的 Cloud SQL 資料庫同時啟動建置。兩者互不阻擋，最大化縮短整體 Apply 時間。',
+        desc: '運算節點與最耗時的 Cloud SQL 資料庫同時啟動建置。兩者互不阻擋，最大化縮短整體 Apply 時間。',
         impact: '實戰效能：隱式引用讓大型基礎設施在總耗時上通常只有最長那條關鍵路徑（Critical Path）的時間。'
       },
       {
@@ -323,11 +323,21 @@
         if (mode === 'explicit') ctx.setLineDash([4, 3]);
         ctx.beginPath();
         if (isMobile) {
-          ctx.moveTo(fromC.x + fromC.w / 2, fromC.y + fromC.h);
-          ctx.lineTo(toC.x + toC.w / 2, toC.y);
+          if (Math.abs(fromC.y - toC.y) < 1) {
+            ctx.moveTo(fromC.x + fromC.w, fromC.y + fromC.h / 2);
+            ctx.lineTo(toC.x, toC.y + toC.h / 2);
+          } else {
+            ctx.moveTo(fromC.x + fromC.w / 2, fromC.y + fromC.h);
+            ctx.lineTo(toC.x + toC.w / 2, toC.y);
+          }
         } else {
-          ctx.moveTo(fromC.x + fromC.w, fromC.y + fromC.h / 2);
-          ctx.lineTo(toC.x, toC.y + toC.h / 2);
+          if (Math.abs(fromC.x - toC.x) < 1) {
+            ctx.moveTo(fromC.x + fromC.w / 2, fromC.y + fromC.h);
+            ctx.lineTo(toC.x + toC.w / 2, toC.y);
+          } else {
+            ctx.moveTo(fromC.x + fromC.w, fromC.y + fromC.h / 2);
+            ctx.lineTo(toC.x, toC.y + toC.h / 2);
+          }
         }
         ctx.stroke();
         ctx.restore();
@@ -533,7 +543,7 @@
       countRowsEl.innerHTML = countHtml;
 
       if (countRebuilds > 0) {
-        countTag.textContent = '災難！' + countRebuilds + ' 連坐重建 / ' + countDestroys + ' 刪除';
+        countTag.textContent = '災難！' + countRebuilds + ' 受波及重建 / ' + countDestroys + ' 刪除';
         countTag.className = 'ka-tag ka-tag--danger';
       } else if (countDestroys > 0 || countAdds > 0) {
         countTag.textContent = '+' + countAdds + ' 新增 / -' + countDestroys + ' 刪除';
@@ -590,7 +600,7 @@
       forEachRowsEl.innerHTML = feHtml;
 
       if (feDestroys > 0 || feAdds > 0) {
-        forEachTag.textContent = '+' + feAdds + ' 新增 / -' + feDestroys + ' 精準移除（0 連坐）';
+        forEachTag.textContent = '+' + feAdds + ' 新增 / -' + feDestroys + ' 精準移除（0 波及）';
         forEachTag.className = 'ka-tag ka-tag--ok';
       } else {
         forEachTag.textContent = '0 變動';
@@ -637,8 +647,8 @@
       badge: 'Caller 呼叫端',
       desc: 'Root Module（例如 envs/prod）只傳入商業意圖與參數，不需關心內部到底建了幾個 Router 或防火牆細節。若引用跨 Repo 模組，務必以 ?ref=v1.2.0 鎖定 Tag。',
       tree:
-        'envs/prod/\n' +
-        '├── [▶ main.tf]  ──(傳入 network_name, subnets)──▶\n' +
+        'infra-gcp/\n' +
+        '├── envs/prod/[▶ main.tf]  ──(傳入參數)──▶\n' +
         '└── modules/gcp-vpc/\n' +
         '    ├── variables.tf\n' +
         '    ├── main.tf\n' +
@@ -659,10 +669,10 @@
       badge: 'Input Contract',
       desc: '子模組透過 variable validation 在 Plan 最早階段把關格式，避免等發送 GCP API 後才發生錯誤。',
       tree:
-        'envs/prod/\n' +
-        '├── main.tf\n' +
+        'infra-gcp/\n' +
+        '├── envs/prod/main.tf\n' +
         '└── modules/gcp-vpc/\n' +
-        '    ├── [▶ variables.tf]  (驗證通過後往下傳遞)\n' +
+        '    ├── [▶ variables.tf]  (驗證通過後傳入)\n' +
         '    ├── main.tf\n' +
         '    └── outputs.tf',
       file: 'modules/gcp-vpc/variables.tf',
@@ -680,11 +690,11 @@
       badge: 'Internal Implementation',
       desc: '子模組在內部封裝 VPC、for_each Subnets 與安全預設值（例如強制 private_ip_google_access = true，實務亦可再擴充 Cloud Router 等元件），外部無法任意竄改內部資源細節。',
       tree:
-        'envs/prod/\n' +
-        '├── main.tf\n' +
+        'infra-gcp/\n' +
+        '├── envs/prod/main.tf\n' +
         '└── modules/gcp-vpc/\n' +
         '    ├── variables.tf\n' +
-        '    ├── [▶ main.tf]  (建置 module.network.* 資源)\n' +
+        '    ├── [▶ main.tf]  (建置 module.network.*)\n' +
         '    └── outputs.tf',
       file: 'modules/gcp-vpc/main.tf',
       code:
@@ -695,6 +705,8 @@
         'resource "google_compute_subnetwork" "this" {\n' +
         '  for_each                 = var.subnets\n' +
         '  name                     = each.key\n' +
+        '  ip_cidr_range            = each.value.cidr\n' +
+        '  region                   = each.value.region\n' +
         '  network                  = google_compute_network.this.id\n' +
         '  private_ip_google_access = true\n' +
         '}'
@@ -704,8 +716,8 @@
       badge: 'Output Contract',
       desc: '子模組內部資源預設封閉；只有明確寫進 outputs.tf 的屬性，才能被 Root Module 或其他模組（例如 module.gke）透過 module.network.vpc_id 引用，並自動形成跨模組 DAG 依賴！',
       tree:
-        'envs/prod/\n' +
-        '├── main.tf  ◀──(取得 module.network.vpc_id 傳給 module.gke)\n' +
+        'infra-gcp/\n' +
+        '├── envs/prod/main.tf  ◀──(vpc_id 傳給 gke)\n' +
         '└── modules/gcp-vpc/\n' +
         '    └── [▶ outputs.tf]',
       file: 'envs/prod/main.tf + modules/gcp-vpc/outputs.tf',

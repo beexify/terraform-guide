@@ -77,7 +77,7 @@
           <div class="ka-grid-2">
             <article class="ka-card">
               <div class="ka-meta-row" style="margin-bottom:0.45rem;">
-                <span class="ka-tag ka-tag--accent">1. 實體資源 ID 映射</span>
+                <span class="ka-tag ka-tag--accent">1. 實體資源 ID 對應</span>
               </div>
               <h3>邏輯名稱 ↔ GCP Resource ID</h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
@@ -111,7 +111,7 @@
               </div>
               <h3>多人協作與 CI/CD 同步</h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                只要把 State 集中在遠端 GCS Bucket（Remote Backend），工程師筆電與 GitHub Actions CI 就能讀取同一份帳本，徹底避免本地端狀態各唱各調。
+                只要把 State 集中在遠端 GCS Bucket（Remote Backend），工程師筆電與 GitHub Actions CI 就能讀取同一份帳本，徹底避免本機端狀態各唱各調。
               </p>
             </article>
           </div>
@@ -130,7 +130,7 @@
         <section id="sec-three-way" aria-labelledby="heading-three-way">
           <div class="ka-section-head">
             <span class="ka-eyebrow">02 / Three-Way Reconciliation &amp; Drift</span>
-            <h2 id="heading-three-way">三方調解沙盒：Config × State × GCP 雲端實況</h2>
+            <h2 id="heading-three-way">三方比對沙盒：Config × State × GCP 雲端實況</h2>
             <p>
               先選取下方一個事件注入（例如「工程師偷改 GCP Console」或「重構改名」），觀察三方出現什麼落差；接著按下 <strong>「執行 Refresh &amp; Plan」</strong>，看 Terraform 如何偵測漂移（Config Drift）並算準執行計畫。
             </p>
@@ -315,7 +315,7 @@
     enabled = <span class="tok-num">true</span>
   }
 
-  <span class="tok-cmt"># 2. 自動清理過於老舊的歷史版本（保留最近 30 天 / 最多 20 版）</span>
+  <span class="tok-cmt"># 2. 自動清理過於老舊的歷史版本（非現行超過 30 天且已有 20 個以上新版才刪除）</span>
   lifecycle_rule {
     condition {
       num_newer_versions = <span class="tok-num">20</span>
@@ -345,7 +345,7 @@
             <span class="ka-eyebrow">05 / Modern State Surgery</span>
             <h2 id="heading-state-surgery">現代 State 手術工具箱：優先用宣告式區塊取代直接改帳本</h2>
             <p>
-              過去重構或納管資源常要工程師在終端機直接敲危險的 <code>terraform state mv/rm</code>（沒有 PR 紀錄也沒有 Plan 預覽）。現代 Terraform（1.1+ ～ 1.7+）已經全面支援寫進 Git 的宣告式手術區塊。選擇常見情境查看最佳解：
+              過去重構或納管資源常要工程師在終端機直接輸入危險的 <code>terraform state mv/rm</code>（沒有 PR 紀錄也沒有 Plan 預覽）。現代 Terraform（1.1+ ～ 1.7+）已經全面支援寫進 Git 的宣告式手術區塊。選擇常見情境查看最佳解：
             </p>
           </div>
 
@@ -429,7 +429,7 @@
                 </tr>
                 <tr>
                   <td><strong>IAM 最小權限</strong></td>
-                  <td>Plan 角色對目標專案僅授與 <code>roles/viewer</code>，對 State Bucket 採 <code>objectViewer</code>（搭配 <code>plan -lock=false</code>）或限 <code>.tflock</code> 鎖定權限；Apply 角色才給 <code>objectAdmin</code></td>
+                  <td>Plan 角色對目標專案僅授與 <code>roles/viewer</code>，對 State Bucket 採 <code>roles/storage.objectViewer</code>（搭配 <code>plan -lock=false</code>）或限 <code>.tflock</code> 鎖定權限；Apply 角色才給 <code>roles/storage.objectAdmin</code></td>
                   <td>讓所有開發者本機帳號都直接擁有 Production State Bucket 的寫入與刪除權限</td>
                 </tr>
                 <tr>

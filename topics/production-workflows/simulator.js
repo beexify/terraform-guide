@@ -26,7 +26,7 @@
       badgeClass: 'ka-tag--ok',
       blast: '極小（單環境隔離）',
       blastSub: '改壞 dev 完全不碰 prod State',
-      iam: '物理級 Project 隔離',
+      iam: '實體層級 Project 隔離',
       iamSub: '各環境不同 WIF SA 與 GCS 前綴',
       complex: '低～中（易讀易懂）',
       complexSub: '共用邏輯抽進 modules/，環境寫在 envs/',
@@ -41,7 +41,7 @@
         '    └── prod/          → gs://tf-state-prod/default.tfstate',
       projects: [
         { name: 'my-app-dev', detail: 'dev SA · 寬鬆權限' },
-        { name: 'my-app-staging', detail: 'stg SA · 預發測試' },
+        { name: 'my-app-staging', detail: 'stg SA · 預備環境測試' },
         { name: 'my-app-prod', detail: 'prod SA · 需 PR Review' }
       ],
       desc: '每個環境都有各自獨立的資料夾、backend.tf、GCP Project ID 與 CI 權限閘門。透過呼叫同一組 modules/ 確保結構一致，同時讓 dev 與 prod 在程式碼、State 與 IAM 上徹底分家。',
@@ -77,24 +77,24 @@
       desc: '同一份 HCL 資料夾搭配 terraform workspace new/select 切換不同狀態檔。聽起來可以減少「複製檔案」，但在生產環境往往弊大於利。',
       points: [
         '高操作風險：同一組程式碼與相同 GCS Backend，若在 CI 或本機忘記確認目前所在 Workspace，很容易把 prod 當成 dev 套用。',
-        'HCL 迅速腐化：當 prod 需要 HA Cloud SQL 而 dev 不需要時，程式碼會長滿 terraform.workspace == "prod" ? 1 : 0，可讀性大降。',
-        '唯一甜區：非常適合幫每個 Pull Request 動態開一套「一模一樣、用完即刪」的臨時預覽環境（如 pr-108）。'
+        'HCL 可維護性迅速惡化：當 prod 需要 HA Cloud SQL 而 dev 不需要時，程式碼會長滿 terraform.workspace == "prod" ? 1 : 0，可讀性大降。',
+        '最適合的情境：非常適合幫每個 Pull Request 動態開一套「一模一樣、用完即刪」的臨時預覽環境（如 pr-108）。'
       ],
       verdict: '不建議拿 Workspaces 區分 dev / staging / prod 長期生產環境；多環境隔離請優先用目錄＋獨立 GCP Project。'
     },
     terragrunt: {
-      title: '3. Terragrunt / 分層編排工具（DRY 統一管理大批模組）',
+      title: '3. Terragrunt / 分層管理工具（DRY 統一管理大批模組）',
       badge: '大型多團隊企業級',
       badgeClass: 'ka-tag--info',
-      blast: '小（細粒度 State 切分）',
+      blast: '小（細分層 State 切分）',
       blastSub: '依層與環境自動切分多個小 State',
-      iam: '可程式化生成獨立 Backend',
+      iam: '可程式化產生獨立 Backend',
       iamSub: '自動帶入各環境 Project 與 State prefix',
       complex: '高（多一層工具學習）',
       complexSub: '需維護 terragrunt.hcl 與版本相容性',
       tree:
         'live-gcp/\n' +
-        '├── root.hcl           # 統一自動生成各層 backend.tf 與 provider.tf\n' +
+        '├── root.hcl           # 統一自動產生各層 backend.tf 與 provider.tf\n' +
         '├── dev/\n' +
         '│   ├── vpc/terragrunt.hcl\n' +
         '│   └── gke/terragrunt.hcl\n' +
@@ -102,9 +102,9 @@
         '    ├── vpc/terragrunt.hcl\n' +
         '    └── gke/terragrunt.hcl',
       projects: [
-        { name: 'dev (自動分層)', detail: '自動產生 gs://.../dev/vpc/terraform.tfstate' },
-        { name: 'prod (自動分層)', detail: '自動產生 gs://.../prod/vpc/terraform.tfstate' },
-        { name: 'run-all 依賴編排', detail: '自動處理 vpc → gke 跨 State 順序' }
+        { name: 'dev (自動分層)', detail: '自動產生 gs://.../dev/vpc/default.tfstate' },
+        { name: 'prod (自動分層)', detail: '自動產生 gs://.../prod/vpc/default.tfstate' },
+        { name: 'run-all 依賴管理', detail: '自動處理 vpc → gke 跨 State 順序' }
       ],
       desc: '在純目錄隔離的基礎上加上一層薄薄的 Orchestrator，解決跨 10 個以上環境時重複寫 backend "gcs" 與 provider 樣板檔的痛點，並支援跨 State 依賴執行。',
       points: [
@@ -112,7 +112,7 @@
         '支援跨模組 run-all plan/apply，把 00-vpc 與 10-gke 串成有順序的執行流程。',
         '導入門檻：團隊必須額外學習 Terragrunt HCL 語法與除錯（近年原生 Terraform Stacks 也正在往這塊演進）。'
       ],
-      verdict: '若團隊已有超過 5 個環境與 10+ 層細粒度 State，覺得重複樣板過多再導入；中小型團隊先用純目錄隔離即可。'
+      verdict: '若團隊已有超過 5 個環境與 10+ 層細分層 State，覺得重複樣板過多再導入；中小型團隊先用純目錄隔離即可。'
     }
   };
 
@@ -256,12 +256,12 @@
       {
         activeIdx: 1,
         blockedAt: 1,
-        title: 'Step 2 · Trivy 資安掃描抓到 CRITICAL 違規，立刻紅燈阻斷 PR！',
+        title: 'Step 2 · Trivy 資安掃描抓到 HIGH 違規，立刻紅燈阻斷 PR！',
         badge: '2 / 3 · Policy 阻擋失敗 ✕',
         tone: 'danger',
-        desc: 'Trivy 掃描出 GCP-0001（GCS Bucket 允許 allUsers 公開存取）與未啟用 Uniform Bucket-Level Access，Workflow 直接以 Exit Code 1 失敗並封鎖 Merge 按鈕。',
+        desc: 'Trivy 掃描出 AVD-GCP-0001（GCS Bucket 允許 allUsers 公開存取）與未啟用 Uniform Bucket-Level Access，Workflow 直接以 Exit Code 1 失敗並封鎖 Merge 按鈕。',
         impact: '自動止血：根本不需要人工緊盯，CI 在還沒取得任何 GCP 權杖前就擋下破口。',
-        log: '[Trivy FAIL] CRITICAL AVD-GCP-0001: Bucket IAM exposes "allUsers"! Pipeline aborted.'
+        log: '[Trivy FAIL] HIGH AVD-GCP-0001: Bucket IAM exposes "allUsers"! Pipeline aborted.'
       },
       {
         activeIdx: 1,
@@ -713,19 +713,20 @@
       scoreEl.textContent = pct + '%';
       countEl.textContent = done + ' / ' + total;
 
+      var priorityList = missingHigh.length ? missingHigh : missingAll;
+
       if (pct === 100) {
         levelEl.textContent = '生產就緒 ✓';
         levelEl.style.color = 'var(--ka-ok)';
         adviceEl.textContent = '所有關鍵安全、權限與 State 防線皆已就位！';
       } else if (pct >= 60) {
-        var priorityList = missingHigh.length ? missingHigh : missingAll;
         levelEl.textContent = '部分就緒';
         levelEl.style.color = 'var(--ka-warn)';
         adviceEl.textContent = '尚餘 ' + (total - done) + ' 項缺口（優先補齊：' + priorityList.slice(0, 2).join('、') + '）';
       } else {
         levelEl.textContent = '高風險';
         levelEl.style.color = 'var(--ka-danger)';
-        adviceEl.textContent = '強烈建議先完善遠端鎖定、無金鑰驗證與 PR 審核後再進正式環境';
+        adviceEl.textContent = '尚餘 ' + (total - done) + ' 項防線未落實（請優先補齊：' + priorityList.slice(0, 2).join('、') + '）';
       }
 
       listEl.innerHTML = CHECKLIST_ITEMS.map(function (item) {

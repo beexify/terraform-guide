@@ -80,7 +80,7 @@
   font-family: var(--ka-font-mono);
 }
 
-/* 4-Layer Architecture Inspector */
+/* 5-Layer Architecture Inspector */
 .tf-arch-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
