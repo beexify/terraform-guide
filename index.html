@@ -6,7 +6,7 @@
   <title>Terraform Interactive Guide · Terraform 基礎設施即程式碼互動圖解（GCP 實戰）</title>
   <meta
     name="description"
-    content="以 GCP 實戰情境、互動圖解與故障模擬打造的 Terraform 基礎設施即程式碼（IaC）靜態知識庫。"
+    content="以 GCP 實戰情境、互動圖解與故障模擬建置的 Terraform 基礎設施即程式碼（IaC）靜態知識庫。"
   />
   <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -81,7 +81,7 @@
         <div>
           <div class="ka-callout__title">雲端基礎設施三部曲：Terraform × Containers × Kubernetes</div>
           <p>
-            Terraform 負責在 GCP 建置好 <strong>VPC、GCS、Cloud SQL 與 GKE 叢集底座</strong>；應用程式打包則依賴 <strong>Containers（OCI Image）</strong>，最後交由 <strong>Kubernetes</strong> 進行 Pod 排程與流量治理。
+            Terraform 負責在 GCP 建置好 <strong>VPC、GCS、Cloud SQL 與 GKE 叢集底座</strong>；應用程式打包則依賴 <strong>Containers（OCI Image）</strong>，最後交由 <strong>Kubernetes</strong> 負責 Pod 排程與流量治理。
           </p>
         </div>
         <div class="tf-bridge-actions">
@@ -147,7 +147,7 @@
               '<text x="105" y="72" text-anchor="middle" font-size="9" fill="var(--ka-ok)">✓ 寫入 State v2</text>' +
 
               '<rect x="224" y="16" width="182" height="72" rx="7" fill="var(--ka-danger-soft)" stroke="var(--ka-danger-border)" stroke-width="1.5"/>' +
-              '<text x="315" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-danger)">Engineer B (併發)</text>' +
+              '<text x="315" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ka-danger)">Engineer B（併發）</text>' +
               '<text x="315" y="55" text-anchor="middle" font-size="9.5" fill="var(--ka-ink)">Lock 被佔用 · 遭拒絕</text>' +
               '<text x="315" y="72" text-anchor="middle" font-size="9" fill="var(--ka-danger)">✕ 避免狀態覆寫毀損</text>' +
 

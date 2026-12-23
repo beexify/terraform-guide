@@ -31,4 +31,4 @@ node scripts/preview.mjs --port 8780
 
 1. 複製 `topics/_template/index.html` 至 `topics/<new-slug>/index.html`。
 2. 於 `data/topics.js` 將對應路線圖項目的 `status` 改為 `'live'`（或新增一筆主題物件）；首頁目錄、頁首導覽與上下頁切換即會自動同步。
-3. 同步更新總站 `beexify/beexify.github.io` 的 `framework/v1/registry.js`（`topicCount` 與 `updatedAt`），並執行 `node scripts/validate.mjs`。
+3. 同步更新總站 `beexify/beexify.github.io` 的 `framework/v1/registry.js`（`topicCount` 與 `updatedAt`），並於 `beexify/beexify.github.io` 目錄執行 `node scripts/validate.mjs`。

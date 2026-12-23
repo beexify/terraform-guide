@@ -75,7 +75,7 @@
         state.gcp.ports = '["443", "22"]';
       } else if (name === 'outband-del') {
         state.gcp.exists = false;
-        state.gcp.name = '(已於 Console 刪除)';
+        state.gcp.name = '（已於 Console 刪除）';
         state.gcp.machine = 'null';
         state.gcp.ports = 'null';
       } else if (name === 'rename') {
@@ -101,7 +101,7 @@
       badgeHcl.textContent = hclChanged ? '已修改藍圖' : '期望藍圖';
       badgeHcl.className = 'ka-tag ' + (hclChanged ? 'ka-tag--warn' : 'ka-tag--accent');
 
-      badgeState.textContent = state.planned ? '已 Refresh 校準' : '上次紀錄 (v1)';
+      badgeState.textContent = state.planned ? '已 Refresh 校準' : '上次紀錄（v1）';
       badgeState.className = 'ka-tag ' + (state.planned ? 'ka-tag--accent' : 'ka-tag--info');
 
       badgeGcp.textContent = !state.gcp.exists ? '雲端資源遺失' : gcpDrift ? '發生 Drift 漂移' : '健康運作';
@@ -186,7 +186,7 @@
         ];
         callout.className = 'ka-callout ka-callout--danger';
         calloutTitle.textContent = '雲端資源遭人誤刪：Refresh 移除帳本，Plan 自動補建';
-        calloutBody.textContent = 'Terraform 查到 GCP 上 vm-web-8412 已消失，於是先將 State 帳本中的紀錄清掉，比對 HCL 仍宣告需要這台主機，因此 Plan 顯示 + 1 to add 幫你重建恢復！';
+        calloutBody.textContent = 'Terraform 查到 GCP 上 vm-web-8412 已消失，於是先將 State 帳本中的紀錄清掉，比對 HCL 仍宣告需要這台主機，因此 Plan 顯示 + 1 to add 幫你重建復原！';
       } else if (state.scenario === 'rename') {
         if (state.hasMoved) {
           planStatus.textContent = 'No changes (1 resource moved in State without downtime).';
@@ -291,7 +291,7 @@
         log: '[t=7s] A wrote state v2 (3 base + fw-rule = 4 resources).'
       },
       {
-        title: 'Step 4 · 工程師 B 完成後直接覆蓋成 State v3（丟失 Firewall！）',
+        title: 'Step 4 · 工程師 B 完成後直接覆蓋成 State v3（遺失 Firewall！）',
         badge: '4 / 5 · State Corruption',
         tone: 'danger',
         desc: '工程師 B 拿著舊基準 v1 加上自己的 Bucket 寫回檔案，直接把 A 剛寫進去的 Firewall 紀錄徹底覆蓋抹除！',
@@ -444,18 +444,24 @@
           : stepIdx <= 2
           ? '持有鎖定 · 套用中'
           : '已釋放鎖定 ✓'
-        : stepIdx <= 2
-        ? '寫入 fw-rule'
+        : stepIdx === 0
+        ? '讀取 State v1'
+        : stepIdx === 1
+        ? '在 GCP 建立 Firewall'
+        : stepIdx === 2
+        ? '寫回 State v2（含 Firewall）'
         : '已被 B 覆蓋紀錄！';
 
       var bSub = isGcs
         ? stepIdx === 1 || stepIdx === 2
-          ? '遭 Lock 拒絕 (Block)'
+          ? '遭 Lock 拒絕（Block）'
           : stepIdx === 3
           ? '等待解鎖重試'
           : stepIdx === 4
           ? '讀 v2 → 寫 v3 ✓'
           : '準備執行 apply'
+        : stepIdx === 0
+        ? '同時讀取 State v1'
         : stepIdx <= 2
         ? '拿舊 v1 建 Bucket'
         : '覆蓋 v2 造成毀損！';
@@ -464,15 +470,15 @@
         ? stepIdx < 2
           ? 'v1 (Locked by A)'
           : stepIdx === 2
-          ? 'v2 (v1 已進 Versioning)'
+          ? 'v2（v1 已進 Versioning）'
           : stepIdx === 3
-          ? 'v2 (.tflock 已移除)'
+          ? 'v2（.tflock 已移除）'
           : 'v3 · 完整 5 資源 ✓'
         : stepIdx < 2
-        ? 'v1 (3 資源 · 無鎖保護)'
+        ? 'v1（3 資源 · 無鎖保護）'
         : stepIdx === 2
-        ? 'v2 (暫含 fw-rule)'
-        : 'v3 毀損！(遺失 fw-rule)';
+        ? 'v2（暫含 fw-rule）'
+        : 'v3 毀損！（遺失 fw-rule）';
 
       if (isMobile) {
         var mPad = 12;
@@ -482,15 +488,15 @@
         var mBStroke = isGcs ? (stepIdx === 1 || stepIdx === 2 ? p.danger : stepIdx === 4 ? p.ok : p.warn) : stepIdx >= 3 ? p.danger : p.warn;
         var mBFill = isGcs ? (stepIdx === 1 || stepIdx === 2 ? p.dangerSoft : stepIdx === 4 ? p.okSoft : p.warnSoft) : stepIdx >= 3 ? p.dangerSoft : p.warnSoft;
         var boxes = [
-          { title: 'Engineer A (新增 Firewall)', sub: aSub, stroke: mAStroke, fill: mAFill },
+          { title: 'Engineer A（新增 Firewall）', sub: aSub, stroke: mAStroke, fill: mAFill },
           {
-            title: isGcs ? 'GCS Backend (default.tflock)' : '無鎖 State 檔案 (覆寫危機)',
+            title: isGcs ? 'GCS Backend（default.tflock）' : '無鎖 State 檔案（覆寫危機）',
             sub: stateSub,
             stroke: !isGcs && stepIdx >= 3 ? p.danger : p.accent,
             fill: !isGcs && stepIdx >= 3 ? p.dangerSoft : p.accentSoft
           },
           {
-            title: 'Engineer B (新增 GCS Bucket)',
+            title: 'Engineer B（新增 GCS Bucket）',
             sub: bSub,
             stroke: mBStroke,
             fill: mBFill
@@ -635,7 +641,7 @@
         rightX - 4,
         85,
         aStroke,
-        isGcs ? (stepIdx === 0 ? 'lock' : stepIdx === 2 ? 'write v2' : stepIdx >= 3 ? 'unlock' : 'apply') : 'write v2',
+        isGcs ? (stepIdx === 0 ? 'lock' : stepIdx === 2 ? 'write v2' : stepIdx >= 3 ? 'unlock' : 'apply') : stepIdx === 0 ? 'read v1' : stepIdx === 1 ? 'apply GCP' : 'write v2',
         p
       );
       drawLineArrow(
@@ -645,7 +651,7 @@
         rightX - 4,
         165,
         bStroke,
-        isGcs ? (bBlocked ? '✕ locked' : bDone ? 'write v3' : 'try lock') : stepIdx >= 3 ? 'overwrite!' : 'read v1',
+        isGcs ? (bBlocked ? '✕ locked' : bDone ? 'write v3' : 'try lock') : stepIdx === 0 ? 'read v1' : stepIdx <= 2 ? 'apply GCP' : 'overwrite!',
         p
       );
     }
@@ -716,7 +722,7 @@
   var SURGERY_CASES = {
     import: {
       title: '1. 把 GCP Console 早就存在的資源納管進 Terraform',
-      badge: '推薦：import {} 宣告式納管（TF 1.5+）',
+      badge: '推薦：import {} 宣告式納管（Terraform 1.5+）',
       badgeClass: 'ka-tag--ok',
       desc: '過去只能跑終端機指令 terraform import，過程無法 Code Review。現代 Terraform 只需寫一塊 import {} 區塊，搭配 plan -generate-config-out=generated.tf 還能自動產生對應的 HCL！',
       modern: 'import {} 區塊進 Git → terraform plan 預覽 → apply 完成後再刪掉 import 區塊',
@@ -732,7 +738,7 @@
     },
     moved: {
       title: '2. 資源改名或重構搬進 Module，但絕不能停機重建',
-      badge: '推薦：moved {} 零停機搬遷（TF 1.1+）',
+      badge: '推薦：moved {} 零停機搬遷（Terraform 1.1+）',
       badgeClass: 'ka-tag--ok',
       desc: '直接更改 resource 名稱或把它搬進 module.network，Terraform 預設會先刪舊再建新。寫一塊 moved {} 放在程式碼裡，團隊所有環境都會在下次 apply 時平滑無痛自動改寫 State 位址。',
       modern: 'moved {} 區塊寫進 PR → Plan 清楚顯示 "has moved to" 且 0 雲端寫入',
@@ -746,7 +752,7 @@
     },
     removed: {
       title: '3. 不再讓 Terraform 管某資源，但要「保留」GCP 雲端實體',
-      badge: '推薦：removed {} 區塊（TF 1.7+）',
+      badge: '推薦：removed {} 區塊（Terraform 1.7+）',
       badgeClass: 'ka-tag--warn',
       desc: '例如想把某個 GKE Workload 交棒給 Argo CD 管理，或想保留共享資料庫與 GCS Bucket 不再受特定專案週期影響。如果直接刪掉 resource 區塊會害 GCP 實體被砍！用 removed { lifecycle { destroy = false } } 可乾淨從 State 移出而不破壞雲端。',
       modern: 'removed {} ＋ lifecycle { destroy = false }，有完整 PR 審查紀錄',
@@ -765,6 +771,9 @@
       badge: '緊急處置：確認無執行中任務後 force-unlock',
       badgeClass: 'ka-tag--danger',
       desc: '若執行中行程意外被 kill -9 或網路斷線，來不及清除 default.tflock，後續人員就會一直被鎖住。確認所有 CI 工作流與同事都沒有在跑 apply 後，再使用錯誤訊息提供的 Lock ID 解鎖。',
+      modernLabel: '前置確認步驟（緊急人工處置）',
+      legacyLabel: '操作禁忌與注意事項',
+      hint: '僅於終端機緊急執行（勿進 Git PR）',
       modern: '先查 GitHub Actions / Cloud Build 執行清單確認無人運作，再執行指令解鎖',
       legacy: '不可直接跑進 GCS Console 亂刪其他檔案，只透過官方 Lock ID 解鎖',
       filename: 'emergency-unlock.sh',
@@ -780,6 +789,9 @@
     var titleEl = document.getElementById('tf-surg-title');
     var badgeEl = document.getElementById('tf-surg-badge');
     var descEl = document.getElementById('tf-surg-desc');
+    var modernLabelEl = document.getElementById('tf-surg-modern-label');
+    var legacyLabelEl = document.getElementById('tf-surg-legacy-label');
+    var hintEl = document.getElementById('tf-surg-hint');
     var modernEl = document.getElementById('tf-surg-modern');
     var legacyEl = document.getElementById('tf-surg-legacy');
     var fileEl = document.getElementById('tf-surg-filename');
@@ -798,6 +810,9 @@
       badgeEl.textContent = s.badge;
       badgeEl.className = 'ka-tag tf-wrap-tag ' + s.badgeClass;
       descEl.textContent = s.desc;
+      if (modernLabelEl) modernLabelEl.textContent = s.modernLabel || '現代宣告式寫法（可進 PR Review）';
+      if (legacyLabelEl) legacyLabelEl.textContent = s.legacyLabel || '傳統 CLI 對照';
+      if (hintEl) hintEl.textContent = s.hint || '複製並隨 Git PR 送審';
       modernEl.textContent = s.modern;
       legacyEl.textContent = s.legacy;
       fileEl.textContent = s.filename;

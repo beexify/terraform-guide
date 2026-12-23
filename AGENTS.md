@@ -15,4 +15,4 @@
 3. **新增 Terraform 主題 SOP（3 步驟）**：
    - 複製 [`topics/_template/index.html`](./topics/_template/index.html) 至 `topics/<new-slug>/index.html`（引入 `framework.css`、`../../shared/terraform.css`、`../../data/topics.js`、`../../site.config.js`、`registry.js`、`ka.js`；設定 `<html lang="zh-Hant" data-ka-accent="blue">` 與 `<body data-ka-base="../.." data-ka-page="<new-slug>">`）。
    - 於 [`data/topics.js`](./data/topics.js) 將目標主題設為 `status: 'live'`（或新增一筆物件）；首頁目錄、`site.config.js` 導覽選單與上下頁切換即會自動同步。
-   - 同步確認總站 [`beexify/beexify.github.io`](https://github.com/beexify/beexify.github.io) 的 `framework/v1/registry.js` 中 `topicCount` 與 `updatedAt`，並執行 `node scripts/validate.mjs` 確認全數 `PASS`。
+   - 同步確認總站 [`beexify/beexify.github.io`](https://github.com/beexify/beexify.github.io) 的 `framework/v1/registry.js` 中 `topicCount` 與 `updatedAt`，並於 `beexify/beexify.github.io` 目錄執行 `node scripts/validate.mjs` 確認全數 `PASS`。

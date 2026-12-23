@@ -33,7 +33,7 @@
         <h1>HCL 語法、DAG 依賴圖與模組化設計</h1>
         <div class="ka-hero__subtitle">隱式依賴自動平行、count vs for_each 陷阱實測與 GCP 模組邊界設計</div>
         <p class="ka-lead">
-          把所有資源塞進單一 <code>main.tf</code> 一開始很快，但當專案長大到數十個 GCP Subnet、GCE 與 Cloud SQL 時，錯誤的迴圈寫法（例如用 <code>count</code> 管清單）或過度循序化的 <code>depends_on</code> 會讓線上資源無辜重建。這一課用 3 組實測實驗徹底打通 HCL 架構力。
+          把所有資源塞進單一 <code>main.tf</code> 一開始很快，但當專案長大到數十個 GCP Subnet、GCE 與 Cloud SQL 時，錯誤的迴圈寫法（例如用 <code>count</code> 管清單）或過度循序化的 <code>depends_on</code> 會讓線上資源無辜重建。這一課用 3 組實測實驗徹底掌握 HCL 架構力。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
@@ -245,7 +245,7 @@
             <div class="ka-callout ka-callout--tip" style="margin-top:1rem;">
               <div class="ka-callout__title"><code>count</code> 什麼時候才是正確用法？「布林條件開關」！</div>
               <p>
-                當你管理多個同質資源（Subnets、Buckets、Firewall Rules、IAM 綁定）時，<strong>永遠用 <code>for_each</code></strong>。<code>count</code> 唯一推薦的情境是 0/1 條件開關，例如：<code>count = var.enable_cloud_nat ? 1 : 0</code>，因為只有 1 個時不存在索引位移問題。
+                當你管理多個同質資源（Subnets、Buckets、Firewall Rules、IAM 綁定）時，<strong>永遠用 <code>for_each</code></strong>。<code>count</code> 最推薦的情境是 0/1 條件開關，例如：<code>count = var.enable_cloud_nat ? 1 : 0</code>，因為只有 1 個時不存在索引位移問題。
               </p>
             </div>
           </div>
@@ -259,7 +259,7 @@
             <span class="ka-eyebrow">04 / Lifecycle Controls &amp; Validations</span>
             <h2 id="heading-lifecycle"><code>lifecycle</code> 元參數：替關鍵資源加上安全氣囊</h2>
             <p>
-              除了預設的 CRUD 收斂行為，Terraform 提供四種 <code>lifecycle</code> 規則來防止資料庫被刪、零停機替換，或讓出部分欄位給 GCP Autoscaler 動態調整。
+              除了預設的 CRUD 收斂行為，Terraform 提供四類常用 <code>lifecycle</code> 規則來防止資料庫被刪、零停機替換，或讓出部分欄位給 GCP Autoscaler 動態調整。
             </p>
           </div>
 
@@ -290,7 +290,7 @@
               </div>
               <h3><code>ignore_changes = [node_count]</code></h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                當 GKE Node Pool 啟用 Cluster Autoscaler 或 Cloud Run 由流量自動擴縮執行個體數時，忽略該欄位避免每次 <code>terraform apply</code> 把線上自動擴張出來的節點重設回初始值。
+                當 GKE Node Pool 啟用 Cluster Autoscaler（或 GCE MIG 搭配 Autoscaler 動態調整 <code>target_size</code>）時，忽略對應欄位可避免每次 <code>terraform apply</code> 把線上自動擴張出來的節點重設回初始值；Cloud Run 則常見於忽略由 CI 獨立更新的容器映像檔 <code>template</code>。
               </p>
             </article>
 
@@ -396,7 +396,7 @@
             <span class="ka-eyebrow">06 / Production GCP VPC Module Example</span>
             <h2 id="heading-module-code">實戰完整範本：可直接複製使用的 GCP VPC Module</h2>
             <p>
-              結合 <code>variable validation</code>、<code>for_each</code> Subnets 對應與清晰的 <code>outputs</code>，打造企業標準網路元件。
+              結合 <code>variable validation</code>、<code>for_each</code> Subnets 對應與清晰的 <code>outputs</code>，建置企業標準網路元件。
             </p>
           </div>
 
@@ -419,7 +419,7 @@
   description = <span class="tok-str">"VPC 名稱（僅允許小寫英數與連字號）"</span>
   validation {
     condition     = can(regex(<span class="tok-str">"^[a-z][a-z0-9-]{2,40}$"</span>, var.network_name))
-    error_message = <span class="tok-str">"network_name 必須以小寫字母開頭且長度介於 3~41 字元。"</span>
+    error_message = <span class="tok-str">"network_name 必須以小寫字母開頭且長度介於 3～41 字元。"</span>
   }
 }
 

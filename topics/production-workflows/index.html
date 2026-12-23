@@ -130,7 +130,7 @@
         <section id="sec-cicd" aria-labelledby="heading-cicd">
           <div class="ka-section-head">
             <span class="ka-eyebrow">02 / GitOps CI/CD Pipeline (GitHub Actions + WIF)</span>
-            <h2 id="heading-cicd">生產級 GCP CI/CD 管線：PR Plan 審查 ＋ Main 分支受保護 Apply</h2>
+            <h2 id="heading-cicd">生產級 GCP CI/CD 管線：PR Plan 審查 ＋ <code>main</code> 分支受保護 Apply</h2>
             <p>
               在團隊協作中，工程師本機對正式環境（<code>prod</code>）應只有唯讀權限，所有寫入都只能由受保護的 <code>main</code> 分支透過 CI/CD 執行。點選下方 <strong>3 組真實演練劇本</strong> 並播放動畫。
             </p>
@@ -148,7 +148,7 @@
               </button>
               <button type="button" class="ka-scenario-tab" data-cicd-scen="review-block">
                 <span class="ka-scenario-tab__type ka-scenario-tab__type--warn">劇本 C · 人工審核擋災</span>
-                <span class="ka-scenario-tab__name">Plan 揭露 Cloud SQL 重建 (-/+) → 阻擋合併</span>
+                <span class="ka-scenario-tab__name">Plan 揭露 Cloud SQL 重建（-/+）→ 阻擋合併</span>
               </button>
             </div>
 
@@ -191,7 +191,7 @@
             <span class="ka-eyebrow">03 / Keyless Auth: Workload Identity Federation</span>
             <h2 id="heading-wif">拔掉 JSON 靜態金鑰：GCP Workload Identity Federation（WIF）＋ 雙 SA 分權</h2>
             <p>
-              把 Service Account 私鑰（<code>sa-key.json</code>）存進 GitHub Secret 是極大的資安風險——一旦外洩就永久有效。現代 GCP 標配採用 <strong>OIDC → WIF 短效權杖</strong>，並拆分成「PR 唯讀 Plan SA」與「Main 分支專屬 Apply SA」。
+              把 Service Account 私鑰（<code>sa-key.json</code>）存進 GitHub Secret 是極大的資安風險——一旦外洩在手動撤銷前皆長期有效。現代 GCP 標配採用 <strong>OIDC → WIF 短效權杖</strong>，並拆分成「PR 唯讀 Plan SA」與「<code>main</code> 分支專屬 Apply SA」。
             </p>
           </div>
 

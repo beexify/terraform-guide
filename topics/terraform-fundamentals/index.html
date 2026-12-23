@@ -81,7 +81,7 @@
               </div>
               <h3>人工點擊 Console 的隱形技術債</h3>
               <p style="color:var(--ka-ink-2);font-size:0.92rem;">
-                無法進行 Code Review、沒有 Git 變更歷史、測試機與正式機參數漸漸漂移（Environment Drift），甚至因為不小心多開了一條 <code>0.0.0.0/0</code> 防火牆規則卻沒人知道誰改的。
+                缺乏 Code Review、沒有 Git 變更歷史、測試機與正式機參數漸漸漂移（Environment Drift），甚至因為不小心多開了一條 <code>0.0.0.0/0</code> 防火牆規則卻沒人知道誰改的。
               </p>
             </article>
 
@@ -299,7 +299,7 @@
               <button type="button" class="ka-btn ka-btn--sm is-active" data-diff="create">+ 新增 GCS Bucket</button>
               <button type="button" class="ka-btn ka-btn--sm" data-diff="update">~ 原地更新 GCE Labels</button>
               <button type="button" class="ka-btn ka-btn--sm" data-diff="replace">-/+ 更改 GCE Zone（強制重建）</button>
-              <button type="button" class="ka-btn ka-btn--sm" data-diff="cbd">+/- 先建後砍 (create_before_destroy)</button>
+              <button type="button" class="ka-btn ka-btn--sm" data-diff="cbd">+/- 先建後砍（create_before_destroy）</button>
               <button type="button" class="ka-btn ka-btn--sm" data-diff="destroy">- 刪除 Firewall 規則</button>
             </div>
 
@@ -357,7 +357,7 @@
                 </tr>
                 <tr>
                   <td><code>+/-</code></td>
-                  <td><strong>Create before Destroy</strong>（先建後刪）</td>
+                  <td><strong>Create Before Destroy</strong>（先建後刪）</td>
                   <td>停機時間最短，但需注意資源名稱不可衝突</td>
                   <td>搭配 <code>lifecycle { create_before_destroy = true }</code> 與隨機名稱前綴</td>
                 </tr>
@@ -512,7 +512,7 @@
               <summary>3. Terraform 執行 destroy 時，會順便幫我備份 Cloud SQL 裡的資料嗎？</summary>
               <div class="ka-accordion__body">
                 <p>
-                  <strong>不會！</strong>Terraform 管理的是基礎設施的「外殼與組態」，它並不會幫你執行 <code>pg_dump</code>。若在 HCL 中刪除了 Cloud SQL 或帶有資料的 GCS Bucket，<code>apply</code> 時預設會直接呼叫 GCP API 摧毀資源。正式環境務必為資料庫與重要 Bucket 加上 <code>lifecycle { prevent_destroy = true }</code>、<code>deletion_protection = true</code>，並設定 GCP 原生自動備份機制。
+                  <strong>不會！</strong>Terraform 管理的是基礎設施的「外殼與設定」，它並不會幫你執行 <code>pg_dump</code>。若在 HCL 中刪除了 Cloud SQL 或帶有資料的 GCS Bucket，<code>apply</code> 時預設會直接呼叫 GCP API 摧毀資源。正式環境務必為資料庫與重要 Bucket 加上 <code>lifecycle { prevent_destroy = true }</code>、<code>deletion_protection = true</code>，並設定 GCP 原生自動備份機制。
                 </p>
               </div>
             </details>

@@ -39,7 +39,7 @@
         '宣告式 vs 命令式互動模擬器：實測重複執行冪等性、GCE 規格升級與規則移除的風險差異',
         'Terraform 5 層架構檢視器：拆解 HCL、Core、Google Provider Plugin、State 與 GCP API 職責',
         '5 階段工作流 HiDPI Canvas 播放器：動畫示範 Write HCL → init → plan → apply → destroy',
-        'Plan Diff 符號診斷器：區分原地更新 (~) 與高風險強制重建 (-/+) 的停機邊界'
+        'Plan Diff 符號診斷器：區分原地更新（~）與高風險強制重建（-/+）的停機邊界'
       ],
       updatedAt: '2026-12-17'
     },
@@ -65,7 +65,7 @@
       highlights: [
         'Config × State × GCP 實況三方沙盒：注入手改 Console 漂移與誤刪事件，即時推演 Refresh & Plan',
         '併發寫入與 GCS 鎖定動畫：對比 Local 無鎖碰撞災難與 GCS 原生 .tflock ＋ Versioning 防護',
-        'GCS Backend 與 Bootstrap 範本：含 Uniform Access、Versioning 與 prevent_destroy 防誤刪',
+        'GCS Backend 與 Bootstrap 範本：含 Uniform Bucket-Level Access、Versioning 與 prevent_destroy 防誤刪',
         'State 手術決策工具：快速選用現代宣告式 import / moved / removed 區塊取代危險手動操作'
       ],
       updatedAt: '2026-12-17'
@@ -104,13 +104,13 @@
       status: 'live',
       category: 'production',
       categoryLabel: '生產與 CI/CD',
-      difficulty: '生產環境實戰',
+      difficulty: '正式環境實戰',
       readTime: '約 15 分鐘互動圖解',
       shortTitle: '04 多環境與 GCP CI/CD',
       title: '多環境架構、安全權限與生產 CI/CD 實戰',
       enTitle: 'Production GCP Workflows',
       zhTitle: 'Blast Radius 隔離、WIF 無金鑰驗證與 GitHub Actions PR 審核流程',
-      subtitle: '告別本機手動 Apply 與 JSON 靜態金鑰：打造企業級安全、可稽核的 GCP IaC 交付管線',
+      subtitle: '告別本機手動 Apply 與 JSON 靜態金鑰：建置企業級安全、可稽核的 GCP IaC 交付管線',
       summary:
         '比較目錄隔離＋獨立 GCP Project、Workspaces 與 Terragrunt 的爆炸半徑邊界；透過 3 組 CI/CD 劇本動畫演練 OIDC → WIF 短效權杖、Trivy 資安攔截與 Cloud SQL 重建阻擋，並提供完整的 Production Readiness 檢核清單。',
       path: 'topics/production-workflows/index.html',
@@ -135,7 +135,7 @@
       readTime: '規劃中擴充主題',
       shortTitle: '05 測試與政策合規',
       title: 'Terraform 自動化測試與 Policy-as-Code',
-      enTitle: 'Testing & Policy as Code',
+      enTitle: 'Testing & Policy-as-Code',
       zhTitle: 'terraform test 原生測試框架、Mock Provider 與 OPA / Trivy 合規把關',
       subtitle: '不用真的花錢開雲端資源，也能在 PR 階段自動驗證 Module 邏輯與資安規範',
       summary:
@@ -159,7 +159,7 @@
       title: '既有 GCP 資源納管與零停機重構實戰',
       enTitle: 'Import & Zero-Downtime Refactoring',
       zhTitle: '把歷史 ClickOps 資源安全收編進 Terraform，並將單一龐大 State 拆層瘦身',
-      subtitle: '善用 import -generate-config-out、moved 區塊與跨 State 遷移工作流',
+      subtitle: '善用 import 區塊（搭配 plan -generate-config-out）、moved 區塊與跨 State 遷移工作流',
       summary:
         '未來擴充預告：演練如何把早期 Console 手建的 VPC 與 Cloud SQL 批次納管為 HCL，並在不中斷線上流量的前提下完成資源搬遷。',
       path: 'topics/refactoring-and-import/index.html',

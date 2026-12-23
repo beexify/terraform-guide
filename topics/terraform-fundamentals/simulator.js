@@ -322,7 +322,7 @@
       title: 'Step 4 · terraform apply（依 DAG 平行執行並寫入 State）',
       badge: '4 / 5 · 套用變更生效',
       tone: 'ok',
-      desc: '確認 Plan 無誤後，Core 依照 DAG 依賴圖自動平行呼叫 Google Provider API：先建 VPC，完成後同時建立 Subnet 與 GCS Bucket，最後把每個資源的真實 GCP ID 與屬性完整寫回 State 帳本。',
+      desc: '確認 Plan 無誤後，Core 依照 DAG 依賴圖自動平行呼叫 Google Provider API：先平行建立彼此不相依的 VPC 與 GCS Bucket，待 VPC 完成後再建立 Subnet，最後把每個資源的真實 GCP ID 與屬性完整寫回 State 帳本。',
       impact: '在正式 CI/CD 流程中，執行 terraform apply "tfplan" 能確保套用的內容與剛才 PR 審查的 Plan 100% 一致。',
       log: '$ terraform apply "tfplan"   # Apply complete! Resources: 3 added, 0 changed, 0 destroyed. (State v1 written)'
     },
@@ -749,7 +749,7 @@
       risk: '高風險 · 必定停機且磁碟可能遺失',
       riskClass: 'ka-tag--danger',
       explain:
-        'GCP VM 的 zone（區域）一旦建立就無法原地移動。注意右側的 # forces replacement 標記：Terraform 預設會先徹底刪除舊 VM，再於新 Zone 建出新 VM！',
+        'GCP VM 的 zone（可用區）一旦建立就無法原地移動。注意右側的 # forces replacement 標記：Terraform 預設會先徹底刪除舊 VM，再於新 Zone 建出新 VM！',
       advice:
         '只要在 PR 看到非預期的 -/+（特別是在資料庫或有狀態 VM 上），請立刻攔阻並確認是否可改用快照遷移或藍綠切換。',
       lines: [

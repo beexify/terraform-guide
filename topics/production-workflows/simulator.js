@@ -74,13 +74,13 @@
         { name: '共目錄 · pr-108', detail: '適合動態開臨時 PR 預覽環境' },
         { name: '⚠️ 共目錄 · prod', detail: '容易因為下錯指令或看錯終端機誤改' }
       ],
-      desc: '同一份 HCL 資料夾搭配 terraform workspace new/select 切換不同狀態檔。聽起來可以減少「複製檔案」，但在生產環境往往弊大於利。',
+      desc: '同一份 HCL 資料夾搭配 terraform workspace new/select 切換不同狀態檔。聽起來可以減少「複製檔案」，但在正式環境往往弊大於利。',
       points: [
         '高操作風險：同一組程式碼與相同 GCS Backend，若在 CI 或本機忘記確認目前所在 Workspace，很容易把 prod 當成 dev 套用。',
         'HCL 可維護性迅速惡化：當 prod 需要 HA Cloud SQL 而 dev 不需要時，程式碼會長滿 terraform.workspace == "prod" ? 1 : 0，可讀性大降。',
         '最適合的情境：非常適合幫每個 Pull Request 動態開一套「一模一樣、用完即刪」的臨時預覽環境（如 pr-108）。'
       ],
-      verdict: '不建議拿 Workspaces 區分 dev / staging / prod 長期生產環境；多環境隔離請優先用目錄＋獨立 GCP Project。'
+      verdict: '不建議拿 Workspaces 區分 dev / staging / prod 長期正式環境；多環境隔離請優先用目錄＋獨立 GCP Project。'
     },
     terragrunt: {
       title: '3. Terragrunt / 分層管理工具（DRY 統一管理大批模組）',
@@ -102,11 +102,11 @@
         '    ├── vpc/terragrunt.hcl\n' +
         '    └── gke/terragrunt.hcl',
       projects: [
-        { name: 'dev (自動分層)', detail: '自動產生 gs://.../dev/vpc/default.tfstate' },
-        { name: 'prod (自動分層)', detail: '自動產生 gs://.../prod/vpc/default.tfstate' },
+        { name: 'dev（自動分層）', detail: '自動產生 gs://.../dev/vpc/default.tfstate' },
+        { name: 'prod（自動分層）', detail: '自動產生 gs://.../prod/vpc/default.tfstate' },
         { name: 'run-all 依賴管理', detail: '自動處理 vpc → gke 跨 State 順序' }
       ],
-      desc: '在純目錄隔離的基礎上加上一層薄薄的 Orchestrator，解決跨 10 個以上環境時重複寫 backend "gcs" 與 provider 樣板檔的痛點，並支援跨 State 依賴執行。',
+      desc: '在純目錄隔離的基礎上加上一層薄薄的 Orchestrator，解決跨多個環境與細分層 State 時重複寫 backend "gcs" 與 provider 樣板檔的痛點，並支援跨 State 依賴執行。',
       points: [
         '徹底 DRY Backend：因為原生 Terraform backend 區塊不能用變數，Terragrunt 可自動產生各環境專屬 GCS prefix。',
         '支援跨模組 run-all plan/apply，把 00-vpc 與 10-gke 串成有順序的執行流程。',
@@ -234,8 +234,8 @@
       {
         activeIdx: 4,
         blockedAt: -1,
-        title: 'Step 5 · Main 分支觸發受保護 Apply SA，套用 GCP 並寫回 GCS State',
-        badge: '5 / 5 · 生產環境同步完成 ✓',
+        title: 'Step 5 · main 分支觸發受保護 Apply SA，套用 GCP 並寫回 GCS State',
+        badge: '5 / 5 · 正式環境同步完成 ✓',
         tone: 'ok',
         desc: '合併至 main 後觸發 production Environment 閘門，WIF 換取具寫入權限的 tf-apply-rw SA，取得 GCS .tflock 後建置資源並更新 State。',
         impact: '理想流程：開發者全程免碰生產權限，卻能順暢且安全地交付雲端變更。',
