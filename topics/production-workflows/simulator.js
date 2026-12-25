@@ -650,7 +650,7 @@
     {
       id: 'prevent-destroy',
       title: '5. 為 Cloud SQL、State Bucket 等核心資源加上 prevent_destroy 防線',
-      desc: '同時開啟 GCP 原生 deletion_protection = true，雙重阻擋手誤刪除。',
+      desc: '同時開啟 Provider 層 deletion_protection = true 與 GCP 原生 settings.deletion_protection_enabled = true，多層阻擋手誤刪除。',
       risk: '極高風險',
       defaultChecked: false
     },

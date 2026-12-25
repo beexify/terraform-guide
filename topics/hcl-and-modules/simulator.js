@@ -82,7 +82,7 @@
       waveExplicit: 5,
       col: 2,
       row: 1.6,
-      ref: '隱式依賴 subnet_db.network（與 gce_api 同時部署）',
+      ref: '隱式依賴 subnet_db.network（與 gce_api 同時部署；實務亦需先建立 PSA Peering）',
       syntax: 'settings { ip_configuration { private_network = google_compute_subnetwork.db.network } }'
     },
     {
@@ -112,7 +112,7 @@
         badge: 'Wave 2 / 4 · 3 資源平行',
         tone: 'ok',
         desc: '三個資源都只依賴 vpc.id、彼此互不相依！Terraform Core 預設同時發出最多 10 個（-parallelism=10）gRPC API 呼叫同時建立它們。',
-        impact: '時間大幅壓縮：3 個各需 30 秒的網路資源只需約 30 秒就全部完成，而非 90 秒！'
+        impact: '時間大幅壓縮：兩個各需 30 秒的 Subnet 與 20 秒的 Firewall 平行只需約 30 秒就全部完成，而非累加 80 秒！'
       },
       {
         title: 'Wave 3 · gce_api 與 cloudsql_pg「雙路平行部署」',
@@ -123,7 +123,7 @@
       },
       {
         title: 'Wave 4 · 收集真實 IP 並輸出 output.endpoints',
-        badge: 'Wave 4 / 4 · 總耗時 ~3m 10s ✓',
+        badge: 'Wave 4 / 4 · 總耗時 ~4m 20s ✓',
         tone: 'ok',
         desc: '所有資源都寫入 State 後，Terraform 計算出最後的 output 並呈現於終端機或 CI 輸出。',
         impact: '黃金法則：95% 以上的情境請直接用「資源屬性引用」表達依賴；只有真的存在看不見的副作用（如 IAM 生效延遲）才偶爾使用 depends_on。'
@@ -142,7 +142,7 @@
         badge: 'Step 2 / 6 · 無法平行',
         tone: 'warn',
         desc: '因為 subnet_db 人為寫了 depends_on = [google_compute_subnetwork.app]，原本可以同時發出的 API 被迫卡住排隊。',
-        impact: '原本同時做只要 30 秒，現在開始一路累加等待時間。'
+        impact: '原本平行建立三個網路資源只要 30 秒，現在開始一路累加等待時間。'
       },
       {
         title: 'Step 3 · 等 subnet_app 完才建 subnet_db',
@@ -162,14 +162,14 @@
         title: 'Step 5 · 等前面全部完成才建 gce_api',
         badge: 'Step 5 / 6 · 關鍵路徑拉長',
         tone: 'danger',
-        desc: '在 gce_api 建置完成前，連後面的 Cloud SQL 都無法提前啟動初始化（Cloud SQL 建立通常需 3～5 分鐘）。',
-        impact: 'CI/CD Runner 佔用時間倍增，團隊每次送 PR Plan / Apply 都要多等好幾分鐘。'
+        desc: '在 gce_api（約 40 秒）建置完成前，連後面的 Cloud SQL 都無法提前啟動初始化（Cloud SQL 建立通常需約 3.5～5 分鐘，本例以 3m 30s 估算）。',
+        impact: 'CI/CD Runner 佔用時間明顯拉長，團隊每次送 PR Plan / Apply 都要多等不少時間。'
       },
       {
         title: 'Step 6 · 最後才慢吞吞建 cloudsql_pg 與 output.endpoints',
-        badge: 'Step 6 / 6 · 總耗時暴增至 ~7m 40s',
+        badge: 'Step 6 / 6 · 總耗時拉長至 ~5m 50s',
         tone: 'danger',
-        desc: '因為無法與 gce_api 平行，Cloud SQL 直到最後才開始建立。整體耗時比起隱式引用多出一倍以上！',
+        desc: '因為無法與 gce_api 平行，Cloud SQL 直到最後才開始建立。整體耗時比起隱式引用平白多等約 1m 30s（若專案含多組獨立資料庫或 GKE，浪費時間更會倍增）！',
         impact: '解方：移除多餘的 depends_on，改為直接引用屬性（如 network = google_compute_network.vpc.id）。'
       }
     ]
@@ -382,8 +382,8 @@
       ctx.font = '700 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
       ctx.fillText(
         mode === 'implicit'
-          ? '平行模式 · 總波次 4 Waves（預估約 3m 10s）'
-          : '循序退化模式 · 被迫排成 6 步單線（預估約 7m 40s）',
+          ? '平行模式 · 總波次 4 Waves（預估約 4m 20s）'
+          : '循序退化模式 · 被迫排成 6 步單線（預估約 5m 50s）',
         16,
         h - 10
       );

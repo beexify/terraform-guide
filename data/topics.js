@@ -41,7 +41,7 @@
         '5 階段工作流 HiDPI Canvas 播放器：動畫示範 Write HCL → init → plan → apply → destroy',
         'Plan Diff 符號診斷器：區分原地更新（~）與高風險強制重建（-/+）的停機邊界'
       ],
-      updatedAt: '2026-12-17'
+      updatedAt: '2026-12-25'
     },
     {
       id: 'state-and-backends',
@@ -68,7 +68,7 @@
         'GCS Backend 與 Bootstrap 範本：含 Uniform Bucket-Level Access、Versioning 與 prevent_destroy 防誤刪',
         'State 手術決策工具：快速選用現代宣告式 import / moved / removed 區塊取代危險手動操作'
       ],
-      updatedAt: '2026-12-17'
+      updatedAt: '2026-12-25'
     },
     {
       id: 'hcl-and-modules',
@@ -95,7 +95,7 @@
         'lifecycle 防護全解析：create_before_destroy、prevent_destroy 與 GKE Autoscaler ignore_changes',
         'Root ↔ Child Module 資料流檢視器：含 Git Tag 版本鎖定與 Thin Wrapper 反模式避雷表'
       ],
-      updatedAt: '2026-12-17'
+      updatedAt: '2026-12-25'
     },
     {
       id: 'production-workflows',
@@ -112,7 +112,7 @@
       zhTitle: 'Blast Radius 隔離、WIF 無金鑰驗證與 GitHub Actions PR 審核流程',
       subtitle: '告別本機手動 Apply 與 JSON 靜態金鑰：建置企業級安全、可稽核的 GCP IaC 交付管線',
       summary:
-        '比較目錄隔離＋獨立 GCP Project、Workspaces 與 Terragrunt 的爆炸半徑邊界；透過 3 組 CI/CD 劇本動畫演練 OIDC → WIF 短效權杖、Trivy 資安攔截與 Cloud SQL 重建阻擋，並提供完整的 Production Readiness 檢核清單。',
+        '比較目錄隔離＋獨立 GCP Project、Workspaces 與 Terragrunt 的爆炸半徑邊界；透過 3 組 CI/CD 劇本動畫演練 OIDC → WIF 短效權杖、Trivy 資安攔截與 Cloud SQL 重建阻擋，並提供完整的 Production Readiness 檢核表。',
       path: 'topics/production-workflows/index.html',
       previewKind: 'gitops-pipeline',
       tags: ['GCP WIF', 'OIDC', 'Blast Radius', 'GitHub Actions', 'Multi-Env'],
@@ -122,7 +122,7 @@
         'WIF 無靜態金鑰架構與雙 SA 分權：唯讀 Plan SA vs 受保護 main 分支專屬 Apply SA 完整範本',
         '互動式生產就緒檢核表：即時計算 8 項關鍵防線就緒分數並點出高風險缺口'
       ],
-      updatedAt: '2026-12-17'
+      updatedAt: '2026-12-25'
     },
     {
       id: 'terraform-testing-and-policy',

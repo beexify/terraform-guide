@@ -5,7 +5,7 @@
 ## AI 開發與擴充強制規則
 
 1. **三層元件決策順序**：
-   - **Tier 1（優先）**：頁面外殼（`#ka-header-mount`、`#ka-pager-mount`、`#ka-footer-mount`）、Hero（`.ka-hero`）、Sticky TOC（`.ka-toc[data-ka-toc]`）、卡片、公式橫幅、Callout、標籤、指標卡、比較表、折疊問答、程式碼複製面板（`.ka-code[data-ka-copy]`）、按鈕、分段切換、宣告式分頁（`[data-ka-tabs]`）、滑桿與播放控制列（`KA.createPlaybackController`）一律優先取用 `framework/v1` 的 `.ka-*` 共通元件。
+   - **Tier 1（優先）**：頁面外殼（`#ka-header-mount`、`#ka-pager-mount`、`#ka-footer-mount`）、Hero（`.ka-hero`）、Sticky TOC（`.ka-toc[data-ka-toc]`）、卡片、公式橫幅、Callout、標籤、指標卡、比較表、摺疊問答、程式碼複製面板（`.ka-code[data-ka-copy]`）、按鈕、分段切換、宣告式分頁（`[data-ka-tabs]`）、滑桿與播放控制列（`KA.createPlaybackController`）一律優先取用 `framework/v1` 的 `.ka-*` 共通元件。
    - **Tier 2（跨領域通用新元件）**：若環境有掛載 `beexify/beexify.github.io`，先收編進 `framework/v1/` 與 `/showcase/`；若未掛載，先以 `.tf-*` 前綴實作並加註 `/* TODO(ka-tier2): 待收編至 framework/v1/ */`，交付時附上待收編補丁清單。
    - **Tier 3（局部領域模擬器）**：Terraform 與 GCP 專屬互動舞台（宣告式 vs 命令式模擬器、工作流 Canvas、Plan Diff 診斷器、三方狀態沙盒、GCS 鎖定動畫、DAG 拓撲播放器、`count` vs `for_each` 實測室、CI/CD 管線舞台）樣式置於 [`shared/terraform.css`](./shared/terraform.css) 與 `topics/<slug>/styles.css` / `simulator.js`，統一採用 `.tf-*` 前綴，不得污染 `.ka-*` 命名空間，且不得撰寫裸元素重設規則覆蓋框架 `@layer`。所有顏色必讀 `--ka-*` Token 與 `KA.getPalette()`（同時支援淺色與深色模式）。
 2. **嚴格全站統一外殼與語言慣例**：

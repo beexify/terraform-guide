@@ -503,7 +503,7 @@
         var mBoxW = w - mPad * 2;
         var mArrows = [
           { from: 0, to: 1, showAt: 1, label: 'init', color: p.accent },
-          { from: 1, to: 2, showAt: 2, label: 'plan refresh', color: p.info },
+          { from: 1, to: 2, showAt: 2, label: stepIdx === 2 ? 'plan diff' : 'sync', color: p.info },
           { from: 2, to: 3, showAt: 3, label: isDestroy ? 'destroy' : 'apply', color: isDestroy ? p.danger : p.ok }
         ];
 

@@ -6,7 +6,7 @@
   <title>多環境架構、安全權限與生產 CI/CD 實戰 · Terraform Interactive Guide</title>
   <meta
     name="description"
-    content="比較多環境隔離策略、演練 GitHub Actions + GCP WIF 無靜態金鑰 CI/CD 管線與資安攔截劇本、掌握 Blast Radius 切分與上線檢核清單。"
+    content="比較多環境隔離策略、演練 GitHub Actions + GCP WIF 無靜態金鑰 CI/CD 管線與資安攔截劇本、掌握 Blast Radius 切分與上線檢核表。"
   />
   <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -132,7 +132,7 @@
             <span class="ka-eyebrow">02 / GitOps CI/CD Pipeline (GitHub Actions + WIF)</span>
             <h2 id="heading-cicd">生產級 GCP CI/CD 管線：PR Plan 審查 ＋ <code>main</code> 分支受保護 Apply</h2>
             <p>
-              在團隊協作中，工程師本機對正式環境（<code>prod</code>）應只有唯讀權限，所有寫入都只能由受保護的 <code>main</code> 分支透過 CI/CD 執行。點選下方 <strong>3 組真實演練劇本</strong> 並播放動畫。
+              在團隊協作中，工程師本機對正式環境（<code>prod</code>）應只有唯讀權限，所有寫入都只能由受保護的 <code>main</code> 分支透過 CI/CD 執行。點擊下方 <strong>3 組真實演練劇本</strong> 並播放動畫。
             </p>
           </div>
 
@@ -250,7 +250,7 @@
 
   <span class="tok-cmt"># 關鍵防護：只信任自己組織內的特定 Repo！</span>
   attribute_condition = <span class="tok-str">"assertion.repository == 'beexify/infra-gcp'"</span>
-  <span class="tok-cmt"># 進階分權：於 tf-apply-rw SA 的 roles/iam.workloadIdentityUser 綁定再限制 attribute.ref == 'refs/heads/main'</span>
+  <span class="tok-cmt"># 進階分權：於 tf-apply-rw SA 的 roles/iam.workloadIdentityUser 改以 principalSet 綁定 attribute.ref/refs/heads/main（或複合屬性）限制分支</span>
 }</code></pre>
                 </div>
               </div>

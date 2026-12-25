@@ -101,7 +101,7 @@
       badgeHcl.textContent = hclChanged ? '已修改藍圖' : '期望藍圖';
       badgeHcl.className = 'ka-tag ' + (hclChanged ? 'ka-tag--warn' : 'ka-tag--accent');
 
-      badgeState.textContent = state.planned ? '已 Refresh 校準' : '上次紀錄（v1）';
+      badgeState.textContent = state.planned ? '已 Refresh（記憶體）' : '上次紀錄（v1）';
       badgeState.className = 'ka-tag ' + (state.planned ? 'ka-tag--accent' : 'ka-tag--info');
 
       badgeGcp.textContent = !state.gcp.exists ? '雲端資源遺失' : gcpDrift ? '發生 Drift 漂移' : '健康運作';
@@ -129,7 +129,7 @@
         planStatus.textContent = '待執行：請點上方「▶ 執行 Refresh & Plan」';
         planOut.innerHTML =
           '<span class="tf-diff-line tf-diff-muted"># 尚未執行 terraform plan。</span>' +
-          '<span class="tf-diff-line tf-diff-muted"># 注意：此時 State 仍停留在舊紀錄 (v1)，尚未向 GCP API 查證最新現況！</span>';
+          '<span class="tf-diff-line tf-diff-muted"># 注意：此時 State 仍停留在舊紀錄（v1），尚未向 GCP API 查證最新現況！</span>';
         callout.className = 'ka-callout ka-callout--info';
         calloutTitle.textContent = '事件已注入，等待 Refresh & Plan';
         calloutBody.textContent =
@@ -166,9 +166,9 @@
         lines = [
           { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
           { cls: 'tf-diff-muted', text: 'google_compute_firewall.https: Refreshing state... [id=allow-https]' },
-          { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform (偵測到 Console 手改！)' },
+          { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform（偵測到 Console 手改！）' },
           { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_firewall" "https" {' },
-          { cls: 'tf-diff-chg', text: '      ~ ports = ["443", "22"] -> ["443"]  # Terraform 將把偷偷開啟的 22 Port 關回藍圖規格' },
+          { cls: 'tf-diff-chg', text: '      ~ allow { ports = ["443", "22"] -> ["443"] }  # 簡化示意；Terraform 將把偷偷開啟的 22 Port 關回藍圖規格' },
           { cls: 'tf-diff-muted', text: '    }' }
         ];
         callout.className = 'ka-callout ka-callout--warn';
@@ -178,7 +178,7 @@
         planStatus.textContent = 'Plan: 1 to add, 0 to change, 0 to destroy.';
         lines = [
           { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-          { cls: 'tf-diff-del', text: 'Note: Object has been deleted outside of Terraform (GCP 回報 404 Not Found)' },
+          { cls: 'tf-diff-del', text: 'Note: Object has been deleted outside of Terraform（GCP 回報 404 Not Found）' },
           { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "web" {' },
           { cls: 'tf-diff-add', text: '      + name         = "web-01"' },
           { cls: 'tf-diff-add', text: '      + machine_type = "e2-medium"' },
@@ -186,20 +186,20 @@
         ];
         callout.className = 'ka-callout ka-callout--danger';
         calloutTitle.textContent = '雲端資源遭人誤刪：Refresh 移除帳本，Plan 自動補建';
-        calloutBody.textContent = 'Terraform 查到 GCP 上 vm-web-8412 已消失，於是先將 State 帳本中的紀錄清掉，比對 HCL 仍宣告需要這台主機，因此 Plan 顯示 + 1 to add 幫你重建復原！';
+        calloutBody.textContent = 'Terraform 查到 GCP 上 vm-web-8412 已消失，於是先在本次 Plan 的記憶體狀態中將該紀錄標記為已移除（apply 後才會更新帳本），比對 HCL 仍宣告需要這台主機，因此 Plan 顯示 + 1 to add 幫你重建復原！';
       } else if (state.scenario === 'rename') {
         if (state.hasMoved) {
-          planStatus.textContent = 'No changes (1 resource moved in State without downtime).';
+          planStatus.textContent = 'Plan: 0 to add, 0 to change, 0 to destroy.（1 resource moved in State without downtime）';
           lines = [
             { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
             { cls: 'tf-diff-add', text: '  # google_compute_instance.web has moved to google_compute_instance.api_v2' },
-            { cls: 'tf-diff-add', text: 'No changes. Zero GCP API write calls! 線上 VM 零停機。' }
+            { cls: 'tf-diff-add', text: 'Plan: 0 to add, 0 to change, 0 to destroy. Zero GCP API write calls! 線上 VM 零停機。' }
           ];
           callout.className = 'ka-callout ka-callout--ok';
           calloutTitle.textContent = '加上 moved {} 成功化解重建！僅改帳本位址、GCP 零停機';
           calloutBody.textContent = '有了 moved {} 區塊，Terraform 知道 api_v2 就是原本的 vm-web-8412，只更新 State 裡的邏輯名稱，完全不會砍掉或影響運作中的主機。';
         } else {
-          planStatus.textContent = 'Plan: 1 to add, 0 to change, 1 to destroy. (危險！改名變成砍舊建新)';
+          planStatus.textContent = 'Plan: 1 to add, 0 to change, 1 to destroy.（危險！改名變成砍舊建新）';
           lines = [
             { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
             { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "api_v2" { ... }' },
@@ -291,10 +291,10 @@
         log: '[t=7s] A wrote state v2 (3 base + fw-rule = 4 resources).'
       },
       {
-        title: 'Step 4 · 工程師 B 完成後直接覆蓋成 State v3（遺失 Firewall！）',
+        title: 'Step 4 · 工程師 B 完成後直接覆寫成 State v3（遺失 Firewall！）',
         badge: '4 / 5 · State Corruption',
         tone: 'danger',
-        desc: '工程師 B 拿著舊基準 v1 加上自己的 Bucket 寫回檔案，直接把 A 剛寫進去的 Firewall 紀錄徹底覆蓋抹除！',
+        desc: '工程師 B 拿著舊基準 v1 加上自己的 Bucket 寫回檔案，直接把 A 剛寫進去的 Firewall 紀錄徹底覆寫抹除！',
         impact: '災難發生：GCP 裡明明有 Firewall，但 State 帳本完全不記得它了——變成無法追蹤管理的孤兒資源！',
         log: '[t=9s] ERROR: B overwrote state with (3 base + bucket). A\'s fw-rule LOST from state!'
       },
@@ -321,7 +321,7 @@
         badge: '2 / 5 · 併發安全阻擋',
         tone: 'warn',
         desc: '2 秒後工程師 B 也執行 apply。Terraform Core 嘗試寫入同一顆 default.tflock 時遭 GCS 拒絕，B 立刻看到 Error acquiring the state lock 與鎖定者資訊（誰、何時鎖的）並安全退出。',
-        impact: '零碰撞：B 還沒碰觸 GCP API 也不會覆蓋檔案，徹底阻絕 Race Condition。',
+        impact: '零碰撞：B 還沒碰觸 GCP API 也不會覆寫檔案，徹底阻絕 Race Condition。',
         log: '[t=2s] B blocked: Error acquiring the state lock (Locked by: engineer-a@corp, ID: 98f1-4a2b)'
       },
       {
@@ -450,7 +450,7 @@
         ? '在 GCP 建立 Firewall'
         : stepIdx === 2
         ? '寫回 State v2（含 Firewall）'
-        : '已被 B 覆蓋紀錄！';
+        : '已被 B 覆寫紀錄！';
 
       var bSub = isGcs
         ? stepIdx === 1 || stepIdx === 2
@@ -464,7 +464,7 @@
         ? '同時讀取 State v1'
         : stepIdx <= 2
         ? '拿舊 v1 建 Bucket'
-        : '覆蓋 v2 造成毀損！';
+        : '覆寫 v2 造成毀損！';
 
       var stateSub = isGcs
         ? stepIdx < 2

@@ -111,7 +111,7 @@
               </div>
               <h3>多人協作與 CI/CD 同步</h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                只要把 State 集中在遠端 GCS Bucket（Remote Backend），工程師筆電與 GitHub Actions CI 就能讀取同一份帳本，徹底避免本機端狀態各唱各調。
+                只要把 State 集中在遠端 GCS Bucket（Remote Backend），工程師筆電與 GitHub Actions CI 就能讀取同一份帳本，徹底避免本機狀態各唱各調。
               </p>
             </article>
           </div>
@@ -206,7 +206,7 @@
             <span class="ka-eyebrow">03 / Remote Backend &amp; Locking</span>
             <h2 id="heading-gcs-lock">多人協作必備：GCS Remote Backend 與原生鎖定機制</h2>
             <p>
-              當兩位工程師或兩條 CI/CD 管線同時執行 <code>terraform apply</code> 時，若沒有 State Lock 保護，後寫入的人會直接覆蓋前者紀錄導致狀態錯亂。切換下方模式，比較 <strong>Local 無鎖碰撞</strong> 與 <strong>GCS 原生 <code>.tflock</code> 鎖定</strong> 的差異。
+              當兩位工程師或兩條 CI/CD 管線同時執行 <code>terraform apply</code> 時，若沒有 State Lock 保護，後寫入的人會直接覆寫前者紀錄導致狀態錯亂。切換下方模式，比較 <strong>Local 無鎖碰撞</strong> 與 <strong>GCS 原生 <code>.tflock</code> 鎖定</strong> 的差異。
             </p>
           </div>
 
@@ -435,7 +435,7 @@
                 <tr>
                   <td><strong>歷史版本與復原</strong></td>
                   <td>開啟 GCS <code>versioning</code> ＋ <code>prevent_destroy = true</code>，搭配 CMEK（KMS）加密重要環境</td>
-                  <td>未開 Versioning 就手動下載改 JSON 再覆蓋上傳</td>
+                  <td>未開 Versioning 就手動下載改 JSON 再覆寫上傳</td>
                 </tr>
                 <tr>
                   <td><strong>解鎖（Force Unlock）</strong></td>

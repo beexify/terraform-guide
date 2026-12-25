@@ -154,8 +154,8 @@
             <div class="tf-toolbar">
               <strong style="font-size:0.9rem;">切換依賴宣告風格：</strong>
               <div class="ka-segmented" id="tf-dag-mode-group" role="group" aria-label="DAG 依賴模式切換">
-                <button type="button" class="ka-segmented__btn is-active" data-dag-mode="implicit">隱式屬性引用（自動平行 Wave · ~3m 10s）</button>
-                <button type="button" class="ka-segmented__btn" data-dag-mode="explicit">濫用 depends_on（退化為循序 · ~7m 40s）</button>
+                <button type="button" class="ka-segmented__btn is-active" data-dag-mode="implicit">隱式屬性引用（自動平行 Wave · ~4m 20s）</button>
+                <button type="button" class="ka-segmented__btn" data-dag-mode="explicit">濫用 depends_on（退化為循序 · ~5m 50s）</button>
               </div>
             </div>
 
@@ -173,7 +173,7 @@
                 <canvas id="tf-dag-canvas" height="280" aria-label="GCP Terraform DAG 依賴拓撲平行播放畫布"></canvas>
               </div>
 
-              <div class="tf-dag-nodes-bar" id="tf-dag-node-pills" role="group" aria-label="點選檢視資源依賴語法">
+              <div class="tf-dag-nodes-bar" id="tf-dag-node-pills" role="group" aria-label="點擊檢視資源依賴語法">
                 <span style="font-size:0.8rem;font-weight:600;color:var(--ka-muted);margin-right:0.25rem;">點擊資源看依賴語法：</span>
               </div>
 
@@ -245,7 +245,7 @@
             <div class="ka-callout ka-callout--tip" style="margin-top:1rem;">
               <div class="ka-callout__title"><code>count</code> 什麼時候才是正確用法？「布林條件開關」！</div>
               <p>
-                當你管理多個同質資源（Subnets、Buckets、Firewall Rules、IAM 綁定）時，<strong>永遠用 <code>for_each</code></strong>。<code>count</code> 最推薦的情境是 0/1 條件開關，例如：<code>count = var.enable_cloud_nat ? 1 : 0</code>，因為只有 1 個時不存在索引位移問題。
+                當你管理多個同質資源（Subnets、Buckets、Firewall Rules、IAM 綁定）時，<strong>優先用 <code>for_each</code></strong>（鍵值須於 Plan 階段可知）。<code>count</code> 最推薦的情境是 0/1 條件開關，例如：<code>count = var.enable_cloud_nat ? 1 : 0</code>，因為只有 1 個時不存在索引位移問題。
               </p>
             </div>
           </div>
@@ -270,7 +270,7 @@
               </div>
               <h3><code>prevent_destroy = true</code></h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                一旦掛在 <strong>Cloud SQL</strong> 或 <strong>GCS State Bucket</strong> 上，任何企圖刪除或強制重建（<code>-/+</code>）它的 Plan 都會直接發生錯誤並拒絕執行，確保資料不因手誤蒸發。
+                一旦掛在 <strong>Cloud SQL</strong> 或 <strong>GCS State Bucket</strong> 上，只要該 <code>resource</code> 區塊仍保留在 HCL 中，任何企圖刪除或強制重建（<code>-/+</code>）它的 Plan 都會直接發生錯誤並拒絕執行；但若整個 <code>resource</code> 區塊被直接刪掉，此保護不會觸發，因此正式資料庫仍須搭配 GCP 原生刪除保護。
               </p>
             </article>
 
@@ -290,7 +290,7 @@
               </div>
               <h3><code>ignore_changes = [node_count]</code></h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                當 GKE Node Pool 啟用 Cluster Autoscaler（或 GCE MIG 搭配 Autoscaler 動態調整 <code>target_size</code>）時，忽略對應欄位可避免每次 <code>terraform apply</code> 把線上自動擴張出來的節點重設回初始值；Cloud Run 則常見於忽略由 CI 獨立更新的容器映像檔 <code>template</code>。
+                當 GKE Node Pool 啟用 Cluster Autoscaler（或 GCE MIG 搭配 Autoscaler 動態調整 <code>target_size</code>）時，忽略對應欄位可避免每次 <code>terraform apply</code> 把線上自動擴張出來的節點重設回初始值；Cloud Run（v2）則常見於忽略由 CI 獨立更新的容器映像檔欄位（例如 <code>template[0].containers[0].image</code>），避免連同其他設定一併忽略。
               </p>
             </article>
 
