@@ -217,7 +217,7 @@
         title: 'Step 3 · GitHub OIDC 向 GCP WIF 換取唯讀短效權杖，產出 Plan Diff',
         badge: '3 / 5 · 無金鑰唯讀 Plan',
         tone: '',
-        desc: 'Runner 透過 OIDC JWT 向 GCP Workload Identity Federation 交換短效權杖（扮演唯讀 tf-plan-ro SA；預設效期 1 小時，可透過 token_lifetime 縮短），執行 terraform plan 並把完整 Diff 自動留言回 PR。',
+        desc: 'Runner 透過 OIDC JWT 向 GCP Workload Identity Federation 交換短效權杖（扮演唯讀 tf-plan-ro SA；預設效期 1 小時，搭配 token_format: \'access_token\' 時可透過 access_token_lifetime 縮短），執行 terraform plan 並把完整 Diff 自動留言回 PR。',
         impact: '零靜態金鑰：Repo Secret 裡完全沒有任何 JSON 私鑰可供竊取。',
         log: '[WIF Auth] Exchanged OIDC token for tf-plan-ro -> Plan: +1 to add (subnet-ml), 0 destroy.'
       },
