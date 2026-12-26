@@ -191,7 +191,7 @@
         if (state.hasMoved) {
           planStatus.textContent = 'Plan: 0 to add, 0 to change, 0 to destroy.（1 resource moved in State without downtime）';
           lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.api_v2: Refreshing state... [id=vm-web-8412]' },
             { cls: 'tf-diff-add', text: '  # google_compute_instance.web has moved to google_compute_instance.api_v2' },
             { cls: 'tf-diff-add', text: 'Plan: 0 to add, 0 to change, 0 to destroy. Zero GCP API write calls! 線上 VM 零停機。' }
           ];
@@ -312,7 +312,7 @@
         title: 'Step 1 · 工程師 A 執行 apply，GCS 原生產生 default.tflock',
         badge: '1 / 5 · 原子取得鎖定',
         tone: '',
-        desc: '工程師 A 發起 terraform apply，GCS Backend 利用 GCS 物件寫入的「If-Generation-Match=0」強一致性條件，在 Bucket 內原子性建立 default.tflock。',
+        desc: '工程師 A 發起 terraform apply，GCS Backend 利用 GCS 物件寫入的「ifGenerationMatch=0」（XML API 標頭為 x-goog-if-generation-match: 0）強一致性條件，在 Bucket 內原子性建立 default.tflock。',
         impact: '優勢：Google Cloud Storage 原生支援鎖定，完全不需額外維護 DynamoDB 或其他資料庫！',
         log: '[t=0s] A acquired GCS lock: gs://tf-state-prod/app/default.tflock (Lock ID: 98f1-4a2b)'
       },

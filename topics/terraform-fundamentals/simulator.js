@@ -709,7 +709,7 @@
       risk: '低風險 · 無影響既有服務',
       riskClass: 'ka-tag--ok',
       explain:
-        'Terraform 偵測到 State 中尚無 google_storage_bucket.assets 紀錄，因此計畫呼叫 GCS API 新建一個 GCS Bucket。',
+        'Terraform 偵測到 State 中尚無 google_storage_bucket.assets 紀錄，因此計劃呼叫 GCS API 新建一個 GCS Bucket。',
       advice:
         'GCS Bucket 名稱是全域唯一的，實務上建議加上 "${var.project_id}-" 前綴或 random_id 避免撞名導致 apply 失敗。',
       lines: [
@@ -785,13 +785,16 @@
       risk: '注意影響面 · 不可逆移除',
       riskClass: 'ka-tag--danger',
       explain:
-        '當某個 resource 區塊從 HCL 被移除或註解掉時，Terraform 會計畫向 GCP 刪除該實體並從 State 移除該條目。',
+        '當某個 resource 區塊從 HCL 被移除或註解掉時，Terraform 會計劃向 GCP 刪除該實體並從 State 移除該條目。',
       advice:
         '若只是「不想讓 Terraform 繼續管它，但想保留 GCP 雲端實體」，千萬別直接刪程式碼，請用第 2 課教的 removed { lifecycle { destroy = false } } 區塊！',
       lines: [
         { cls: 'tf-diff-del', text: '  # google_compute_firewall.legacy_ssh will be destroyed' },
         { cls: 'tf-diff-del', text: '  - resource "google_compute_firewall" "legacy_ssh" {' },
-        { cls: 'tf-diff-del', text: '      - allow { protocol = "tcp"; ports = ["22"] }' },
+        { cls: 'tf-diff-del', text: '      - allow {' },
+        { cls: 'tf-diff-del', text: '          - protocol = "tcp" -> null' },
+        { cls: 'tf-diff-del', text: '          - ports    = ["22"] -> null' },
+        { cls: 'tf-diff-del', text: '        }' },
         { cls: 'tf-diff-del', text: '      - name = "allow-legacy-ssh" -> null' },
         { cls: 'tf-diff-del', text: '    }' }
       ]

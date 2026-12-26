@@ -228,7 +228,7 @@
         badge: '4 / 5 · 人工雙重確認',
         tone: 'ok',
         desc: '資深工程師不用本機跑指令，直接在 GitHub PR 留言區確認「只新增 1 個 Subnet、沒有任何 -/+ 破壞性重建」後核准合併。',
-        impact: '完整稽核軌跡：誰改的、Plan 計畫了什麼、誰核准的，全部永久留在 Git 紀錄。',
+        impact: '完整稽核軌跡：誰改的、Plan 計劃了什麼、誰核准的，全部永久留在 Git 紀錄。',
         log: '[Review] Approved by @platform-lead · PR #142 merged to main.'
       },
       {
