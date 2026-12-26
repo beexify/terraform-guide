@@ -135,7 +135,7 @@
         calloutBody.textContent =
           state.scenario === 'clean'
             ? '目前 Config、State 與 GCP 雲端實況完全一致，按下「執行 Refresh & Plan」驗證 No changes。'
-            : '你已經改變了其中一方的狀態。點擊「▶ 執行 Refresh & Plan」，觀察 Terraform 如何先透過 Refresh 向 GCP 同步最新狀態至 State，再精準計算出差異！';
+            : '你已經改變了其中一方的狀態。點擊「▶ 執行 Refresh & Plan」，觀察 Terraform 如何先透過 Refresh 向 GCP 同步最新狀態至記憶體中的 State 快照，再精準計算出差異！';
         return;
       }
 

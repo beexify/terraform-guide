@@ -512,7 +512,7 @@
               <summary>3. Terraform 執行 destroy 時，會順便幫我備份 Cloud SQL 裡的資料嗎？</summary>
               <div class="ka-accordion__body">
                 <p>
-                  <strong>不會！</strong>Terraform 管理的是基礎設施的「外殼與設定」，它並不會幫你執行 <code>pg_dump</code>。若在 HCL 中刪除了 Cloud SQL 或帶有資料的 GCS Bucket，<code>apply</code> 時預設會直接呼叫 GCP API 摧毀資源。正式環境務必為資料庫與重要 Bucket 加上 <code>lifecycle { prevent_destroy = true }</code>、<code>deletion_protection = true</code>，並設定 GCP 原生自動備份機制。
+                  <strong>不會！</strong>Terraform 管理的是基礎設施的「外殼與設定」，它並不會幫你執行 <code>pg_dump</code>。若在 HCL 中刪除了 Cloud SQL 或帶有資料的 GCS Bucket，<code>apply</code> 時預設會直接呼叫 GCP API 摧毀資源。正式環境務必為資料庫與重要 Bucket 加上 <code>lifecycle { prevent_destroy = true }</code>；Cloud SQL 另須開啟 <code>deletion_protection = true</code>（與 <code>settings.deletion_protection_enabled = true</code>）及 GCP 原生自動備份機制，重要 GCS Bucket 則應維持 <code>force_destroy = false</code> 並開啟 Object Versioning。
                 </p>
               </div>
             </details>

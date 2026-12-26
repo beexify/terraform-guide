@@ -416,10 +416,10 @@
                 <div class="ka-code__body">
 <pre><code><span class="tok-kw">variable</span> <span class="tok-str">"network_name"</span> {
   type        = string
-  description = <span class="tok-str">"VPC 名稱（僅允許小寫英數與連字號）"</span>
+  description = <span class="tok-str">"VPC 名稱（僅允許小寫英數與連字號，不可連字號結尾）"</span>
   validation {
-    condition     = can(regex(<span class="tok-str">"^[a-z][a-z0-9-]{2,40}$"</span>, var.network_name))
-    error_message = <span class="tok-str">"network_name 必須以小寫字母開頭且長度介於 3～41 字元。"</span>
+    condition     = can(regex(<span class="tok-str">"^[a-z][a-z0-9-]{1,39}[a-z0-9]$"</span>, var.network_name))
+    error_message = <span class="tok-str">"network_name 必須以小寫字母開頭、小寫英數結尾，且長度介於 3～41 字元。"</span>
   }
 }
 

@@ -680,8 +680,8 @@
         'variable "network_name" {\n' +
         '  type = string\n' +
         '  validation {\n' +
-        '    condition     = can(regex("^[a-z][a-z0-9-]{2,40}$", var.network_name))\n' +
-        '    error_message = "VPC 名稱不符 GCP 命名規範"\n' +
+        '    condition     = can(regex("^[a-z][a-z0-9-]{1,39}[a-z0-9]$", var.network_name))\n' +
+        '    error_message = "VPC 名稱須為 3～41 字元、小寫字母開頭、小寫英數結尾"\n' +
         '  }\n' +
         '}'
     },

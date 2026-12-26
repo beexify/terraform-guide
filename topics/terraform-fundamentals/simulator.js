@@ -314,7 +314,7 @@
       title: 'Step 3 · terraform plan（Refresh ＋ 計算執行計畫）',
       badge: '3 / 5 · 預覽 Diff 不寫入',
       tone: '',
-      desc: 'Core 先透過 Google Provider 向 GCP API 查詢現況（Refresh）校準 State 帳本，再將 Config 與 State 比對，產出清楚的變更計畫（+ 新增、~ 修改、-/+ 強制重建、- 刪除）。建議搭配 -out=tfplan 輸出計畫檔。',
+      desc: 'Core 先透過 Google Provider 向 GCP API 查詢現況（Refresh）並於記憶體中暫時校準 State 狀態（不會改寫遠端帳本），再將 Config 與其比對，產出清楚的變更計畫（+ 新增、~ 修改、-/+ 強制重建、- 刪除）。建議搭配 -out=tfplan 輸出計畫檔。',
       impact: '黃金安全原則：Plan 階段對 GCP 資源完全唯讀（Read-Only）；務必先檢查是否有非預期的 -/+ 重建。',
       log: '$ terraform plan -out=tfplan   # Refreshing state... Plan: 3 to add, 0 to change, 0 to destroy.'
     },
