@@ -369,18 +369,18 @@
 
       function getNodeStyle(i) {
         if (blockedAt !== -1 && i === blockedAt) {
-          return { fill: p.dangerSoft, stroke: p.danger, state: '✕ 攔截中止', alpha: 1 };
+          return { fill: p.dangerSoft, stroke: p.danger, textColor: p.danger, state: '✕ 攔截中止', alpha: 1 };
         }
         if (blockedAt !== -1 && i > blockedAt) {
-          return { fill: p.recessed, stroke: p.border, state: '— 已中止', alpha: 0.35 };
+          return { fill: p.recessed, stroke: p.border, textColor: p.muted, state: '— 已中止', alpha: 0.65 };
         }
         if (i < activeIdx || (i === 4 && activeIdx === 4 && blockedAt === -1)) {
-          return { fill: p.okSoft, stroke: p.ok, state: '✓ 通過', alpha: 1 };
+          return { fill: p.okSoft, stroke: p.ok, textColor: p.ok, state: '✓ 通過', alpha: 1 };
         }
         if (i === activeIdx) {
-          return { fill: p.accentSoft, stroke: p.accent, state: '▶ 執行中', alpha: 1 };
+          return { fill: p.accentSoft, stroke: p.accent, textColor: p.accent, state: '▶ 執行中', alpha: 1 };
         }
-        return { fill: p.recessed, stroke: p.border, state: '等待中', alpha: 0.45 };
+        return { fill: p.recessed, stroke: p.border, textColor: p.muted, state: '等待中', alpha: 0.75 };
       }
 
       if (isMobile) {
@@ -423,7 +423,7 @@
           ctx.font = '500 10.5px "Noto Sans TC", sans-serif';
           ctx.fillText(st.sub, mPad + 12, my + 40, mW - 110);
 
-          ctx.fillStyle = sty.stroke;
+          ctx.fillStyle = sty.textColor;
           ctx.textAlign = 'right';
           ctx.font = '700 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
           ctx.fillText(sty.state, mPad + mW - 12, my + 31);
@@ -483,7 +483,7 @@
         ctx.strokeStyle = stStyle.stroke;
         ctx.stroke();
 
-        ctx.fillStyle = stStyle.stroke;
+        ctx.fillStyle = stStyle.textColor;
         ctx.font = '700 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
         ctx.fillText(stStyle.state, x + boxW / 2, topY + 106, boxW - 24);
         ctx.restore();

@@ -71,7 +71,19 @@
             <div class="ka-code__bar">
               <span class="ka-code__title">main.tf</span>
             </div>
-            <div class="ka-code__body"><pre><code><span class="tok-cmt"># GCP Provider 設定範例</span>
+            <div class="ka-code__body"><pre><code><span class="tok-cmt"># Terraform 與 GCP Provider 版本規範</span>
+<span class="tok-kw">terraform</span> {
+  required_version = <span class="tok-str">"&gt;= 1.9.0"</span>
+
+  required_providers {
+    google = {
+      source  = <span class="tok-str">"hashicorp/google"</span>
+      version = <span class="tok-str">"~&gt; 6.0"</span>
+    }
+  }
+}
+
+<span class="tok-cmt"># GCP Provider 設定範例</span>
 <span class="tok-kw">provider</span> <span class="tok-str">"google"</span> {
   project = var.project_id
   region  = <span class="tok-str">"asia-east1"</span>

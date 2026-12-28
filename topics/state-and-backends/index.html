@@ -351,20 +351,20 @@
 
           <div class="ka-card">
             <div class="tf-surgery-grid">
-              <div class="tf-surgery-menu" id="tf-surgery-menu">
-                <button type="button" class="tf-surgery-btn is-active" data-surgery="import">
+              <div class="tf-surgery-menu" id="tf-surgery-menu" role="group" aria-label="State 手術情境選擇">
+                <button type="button" class="tf-surgery-btn is-active" data-surgery="import" aria-pressed="true">
                   <span class="tf-surgery-btn__title">1. 納管早期 Console 手建的 GCP 資源</span>
                   <span class="tf-surgery-btn__sub">import {} 區塊 ＋ -generate-config-out</span>
                 </button>
-                <button type="button" class="tf-surgery-btn" data-surgery="moved">
+                <button type="button" class="tf-surgery-btn" data-surgery="moved" aria-pressed="false">
                   <span class="tf-surgery-btn__title">2. 資源改名或搬進 Module（不想停機重建）</span>
                   <span class="tf-surgery-btn__sub">moved {} 區塊（Plan 即預覽搬遷）</span>
                 </button>
-                <button type="button" class="tf-surgery-btn" data-surgery="removed">
+                <button type="button" class="tf-surgery-btn" data-surgery="removed" aria-pressed="false">
                   <span class="tf-surgery-btn__title">3. 解除 Terraform 納管，但保留 GCP 實體</span>
                   <span class="tf-surgery-btn__sub">removed {} + lifecycle { destroy = false }</span>
                 </button>
-                <button type="button" class="tf-surgery-btn" data-surgery="unlock">
+                <button type="button" class="tf-surgery-btn" data-surgery="unlock" aria-pressed="false">
                   <span class="tf-surgery-btn__title">4. CI Runner 當機留下卡死的 State Lock</span>
                   <span class="tf-surgery-btn__sub">terraform force-unlock &lt;LOCK_ID&gt;</span>
                 </button>

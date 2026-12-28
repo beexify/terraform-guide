@@ -36,7 +36,7 @@
       </div>
     </section>
 
-    <section class="ka-container tf-section" id="catalog-section" aria-labelledby="catalog-heading">
+    <section class="ka-container ka-catalog-section" id="catalog-section" aria-labelledby="catalog-heading">
       <div class="ka-section-head">
         <span class="ka-eyebrow">Interactive Knowledge Catalog</span>
         <h2 id="catalog-heading">已上線互動課程（4 課完整實戰）</h2>
@@ -63,10 +63,10 @@
         </div>
       </div>
 
-      <div class="tf-topic-grid" id="tf-live-grid"></div>
+      <div class="ka-topic-grid" id="tf-live-grid"></div>
     </section>
 
-    <section class="ka-container tf-section" id="roadmap-section" aria-labelledby="roadmap-heading">
+    <section class="ka-container ka-catalog-section" id="roadmap-section" aria-labelledby="roadmap-heading">
       <div class="ka-section-head">
         <span class="ka-eyebrow">Extensible Roadmap · Planned Modules</span>
         <h2 id="roadmap-heading">未來擴充路線圖</h2>
@@ -77,14 +77,14 @@
 
       <div class="ka-grid-3" id="tf-roadmap-grid"></div>
 
-      <div class="ka-callout ka-callout--info tf-bridge-callout">
+      <div class="ka-callout ka-callout--info ka-bridge-callout">
         <div>
           <div class="ka-callout__title">雲端基礎設施三部曲：Terraform × Containers × Kubernetes</div>
           <p>
             Terraform 負責在 GCP 建置好 <strong>VPC、GCS、Cloud SQL 與 GKE 叢集底座</strong>；應用程式打包則依賴 <strong>Containers（OCI Image）</strong>，最後交由 <strong>Kubernetes</strong> 負責 Pod 排程與流量治理。
           </p>
         </div>
-        <div class="tf-bridge-actions">
+        <div class="ka-bridge-callout__actions">
           <a class="ka-btn ka-btn--sm" href="https://beexify.github.io/containers-guide/index.html">
             前往 Containers Guide →
           </a>
@@ -243,9 +243,10 @@
         var categories = window.TERRAFORM_CATEGORIES || [];
         container.innerHTML = categories
           .map(function (cat) {
-            var cls = 'ka-filter-pill' + (cat.id === activeCategory ? ' is-active' : '');
+            var isActive = cat.id === activeCategory;
+            var cls = 'ka-filter-pill' + (isActive ? ' is-active' : '');
             return (
-              '<button type="button" class="' + cls + '" data-category="' + esc(cat.id) + '">' +
+              '<button type="button" class="' + cls + '" data-category="' + esc(cat.id) + '" aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
               esc(cat.label) +
               '</button>'
             );
@@ -295,7 +296,7 @@
               ? '此篩選條件目前有 ' + plannedFiltered.length + ' 篇「規劃中」擴充主題列於下方路線圖，尚無已上線章節。'
               : '找不到符合「' + esc(searchQuery) + '」的 Terraform 主題。';
           liveGrid.innerHTML =
-            '<div class="ka-card tf-empty-state">' +
+            '<div class="ka-card ka-empty-state">' +
               '<p>' + hint + '</p>' +
               '<button type="button" class="ka-btn ka-btn--sm" id="tf-btn-reset">顯示全部主題</button>' +
             '</div>';
@@ -314,31 +315,31 @@
 
               var tagsHtml = (t.tags || [])
                 .map(function (tag) {
-                  return '<span class="tf-tag-chip">' + esc(tag) + '</span>';
+                  return '<span class="ka-chip">' + esc(tag) + '</span>';
                 })
                 .join('');
 
               return (
-                '<article class="ka-card ka-card--interactive tf-topic-card" data-topic="' + esc(t.slug) + '">' +
+                '<article class="ka-card ka-card--interactive ka-topic-card" data-topic="' + esc(t.slug) + '">' +
                   '<div>' +
-                    '<div class="tf-topic-card__badges">' +
+                    '<div class="ka-topic-card__badges">' +
                       '<span class="ka-tag ka-tag--accent">' + esc(t.categoryLabel) + '</span>' +
                       '<span class="ka-tag ka-tag--ok">已上線</span>' +
                       '<span class="ka-tag">' + esc(t.readTime) + '</span>' +
                     '</div>' +
-                    '<h3 class="tf-topic-card__title">' + esc(t.shortTitle ? t.shortTitle.slice(0, 2) + ' · ' + t.title : t.title) + '</h3>' +
-                    '<div class="tf-topic-card__subtitle">' + esc(t.zhTitle) + '</div>' +
-                    '<p class="tf-topic-card__summary">' + esc(t.summary) + '</p>' +
-                    '<ul class="tf-topic-card__highlights">' + highlightsHtml + '</ul>' +
-                    '<div class="tf-tags">' + tagsHtml + '</div>' +
+                    '<h3 class="ka-topic-card__title">' + esc(t.shortTitle ? t.shortTitle.slice(0, 2) + ' · ' + t.title : t.title) + '</h3>' +
+                    '<div class="ka-topic-card__subtitle">' + esc(t.zhTitle) + '</div>' +
+                    '<p class="ka-topic-card__summary">' + esc(t.summary) + '</p>' +
+                    '<ul class="ka-topic-card__highlights">' + highlightsHtml + '</ul>' +
+                    '<div class="ka-topic-card__tags">' + tagsHtml + '</div>' +
                     '<a class="ka-btn ka-btn--primary" href="' + esc(t.path) + '">' +
                       '<span>進入互動圖解頁</span>' +
                       '<span aria-hidden="true">→</span>' +
                     '</a>' +
                   '</div>' +
-                  '<div class="tf-topic-card__preview">' +
+                  '<div class="ka-topic-card__preview">' +
                     buildBlueprintPreview(t.previewKind) +
-                    '<div class="tf-topic-card__caption">' +
+                    '<div class="ka-topic-card__caption">' +
                       '<span>LESSON #' + String(t.order ? t.order / 10 : idx + 1).padStart(2, '0') + ' · GCP 互動實驗</span>' +
                       '<span>更新：' + esc(t.updatedAt) + '</span>' +
                     '</div>' +
@@ -352,7 +353,7 @@
         var roadmapGrid = document.getElementById('tf-roadmap-grid');
         if (plannedFiltered.length === 0) {
           roadmapGrid.innerHTML =
-            '<div class="ka-card tf-empty-state" style="grid-column:1/-1;">' +
+            '<div class="ka-card ka-empty-state" style="grid-column:1/-1;">' +
               '<p>目前篩選條件下沒有符合的規劃中路線圖主題。</p>' +
             '</div>';
         } else {
@@ -360,22 +361,22 @@
             .map(function (t) {
               var tagsHtml = (t.tags || [])
                 .map(function (tag) {
-                  return '<span class="tf-tag-chip">' + esc(tag) + '</span>';
+                  return '<span class="ka-chip">' + esc(tag) + '</span>';
                 })
                 .join('');
               return (
-                '<article class="ka-card tf-roadmap-card" data-planned="' + esc(t.slug) + '">' +
+                '<article class="ka-card ka-roadmap-card" data-planned="' + esc(t.slug) + '">' +
                   '<div>' +
-                    '<div class="tf-roadmap-card__head">' +
+                    '<div class="ka-roadmap-card__head">' +
                       '<span class="ka-tag ka-tag--accent">' + esc(t.categoryLabel) + '</span>' +
                       '<span class="ka-tag">規劃中</span>' +
                     '</div>' +
-                    '<div class="tf-roadmap-card__order" style="margin-top:0.65rem;">NEXT TOPIC · #' + esc(String(t.order / 10).padStart(2, '0')) + '</div>' +
-                    '<h3 class="tf-roadmap-card__title" style="margin-top:0.2rem;">' + esc(t.title) + '</h3>' +
-                    '<p class="tf-roadmap-card__sub" style="margin-top:0.3rem;">' + esc(t.zhTitle) + '</p>' +
-                    '<p class="tf-roadmap-card__desc" style="margin-top:0.5rem;">' + esc(t.summary) + '</p>' +
+                    '<div class="ka-roadmap-card__order" style="margin-top:0.65rem;">NEXT TOPIC · #' + esc(String(t.order / 10).padStart(2, '0')) + '</div>' +
+                    '<h3 class="ka-roadmap-card__title" style="margin-top:0.2rem;">' + esc(t.title) + '</h3>' +
+                    '<p class="ka-roadmap-card__sub" style="margin-top:0.3rem;">' + esc(t.zhTitle) + '</p>' +
+                    '<p class="ka-roadmap-card__desc" style="margin-top:0.5rem;">' + esc(t.summary) + '</p>' +
                   '</div>' +
-                  '<div class="tf-tags" style="margin-bottom:0;">' + tagsHtml + '</div>' +
+                  '<div class="ka-topic-card__tags" style="margin-bottom:0;">' + tagsHtml + '</div>' +
                 '</article>'
               );
             })

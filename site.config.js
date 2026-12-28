@@ -19,7 +19,7 @@
   window.KA_SITE = {
     id: 'terraform-guide',
     title: 'Terraform Interactive Guide',
-    zhTitle: 'Terraform 基礎設施即程式碼互動圖解（GCP 實戰）',
+    zhTitle: 'Terraform 基礎設施即程式碼互動圖解',
     accent: 'blue',
     repoUrl: 'https://github.com/beexify/terraform-guide',
     navMode: 'dropdown',

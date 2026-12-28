@@ -804,7 +804,9 @@
       var s = SURGERY_CASES[key];
       if (!s) return;
       for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle('is-active', btns[i].getAttribute('data-surgery') === key);
+        var isMatch = btns[i].getAttribute('data-surgery') === key;
+        btns[i].classList.toggle('is-active', isMatch);
+        btns[i].setAttribute('aria-pressed', isMatch ? 'true' : 'false');
       }
       titleEl.textContent = s.title;
       badgeEl.textContent = s.badge;

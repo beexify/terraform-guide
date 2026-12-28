@@ -3,15 +3,6 @@
    Zero bare element resets; strictly reads `--ka-*` design tokens.
    ========================================================================== */
 
-.tf-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
 .tf-dag-nodes-bar {
   display: flex;
   flex-wrap: wrap;
@@ -82,7 +73,7 @@
 
 .tf-subnet-chip__rm:hover {
   background: var(--ka-danger);
-  color: var(--ka-accent-fg);
+  color: var(--ka-danger-fg);
 }
 
 .tf-iter-grid {
