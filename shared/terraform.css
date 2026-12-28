@@ -207,28 +207,28 @@
 }
 
 .tf-diff-add {
-  color: #86EFAC;
-  background-color: rgba(34, 197, 94, 0.14);
+  color: var(--ka-diff-add-fg);
+  background-color: var(--ka-diff-add-bg);
 }
 
 .tf-diff-chg {
-  color: #FCD34D;
-  background-color: rgba(245, 158, 11, 0.14);
+  color: var(--ka-diff-chg-fg);
+  background-color: var(--ka-diff-chg-bg);
 }
 
 .tf-diff-del {
-  color: #FCA5A5;
-  background-color: rgba(239, 68, 68, 0.16);
+  color: var(--ka-diff-del-fg);
+  background-color: var(--ka-diff-del-bg);
 }
 
 .tf-diff-rep {
-  color: #FDBA74;
-  background-color: rgba(249, 115, 22, 0.18);
+  color: var(--ka-diff-rep-fg);
+  background-color: var(--ka-diff-rep-bg);
   font-weight: 700;
 }
 
 .tf-diff-muted {
-  color: #94A3B8;
+  color: var(--ka-tok-cmt);
 }
 
 @media (max-width: 960px) {
