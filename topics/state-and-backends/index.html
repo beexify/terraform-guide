@@ -6,7 +6,7 @@
   <title>第 2 章：State 狀態機制、Remote Backend 與漂移治理 · Terraform Interactive Guide</title>
   <meta
     name="description"
-    content="透過三方比對 Drift 沙盒、GCS 原生 .tflock 鎖定併發動畫與現代 import/moved/removed 手術工具箱，掌握 Terraform 團隊協作核心。"
+    content="透過視覺化互動沙盒對比 terraform apply 與 terraform apply -refresh-only 在 yes 前後對 .tf、.tfstate 與 Resource 的變化，搭配 GCS 原生 .tflock 鎖定動畫與現代 import/moved/removed 工具箱。"
   />
   <script>try{var t=localStorage.getItem('ka-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -42,7 +42,7 @@
         </div>
 
         <div class="ka-hero__actions">
-          <a class="ka-btn ka-btn--primary" href="#sec-three-way">操作三方狀態 Drift 沙盒 ↓</a>
+          <a class="ka-btn ka-btn--primary" href="#sec-three-way">操作 apply vs -refresh-only 視覺沙盒 ↓</a>
           <a class="ka-btn" href="#sec-gcs-lock">觀看 GCS 併發鎖定動畫</a>
         </div>
       </div>
@@ -53,7 +53,7 @@
         <div class="ka-toc__title">章節目錄</div>
         <ul class="ka-toc__list">
           <li><a class="ka-toc__link is-active" href="#sec-why-state">2.1 為什麼需要 State</a></li>
-          <li><a class="ka-toc__link" href="#sec-three-way">2.2 三方比對與 Drift 沙盒</a></li>
+          <li><a class="ka-toc__link" href="#sec-three-way">2.2 apply 與 -refresh-only 變化</a></li>
           <li><a class="ka-toc__link" href="#sec-gcs-lock">2.3 GCS Remote Backend 鎖定</a></li>
           <li><a class="ka-toc__link" href="#sec-gcs-setup">2.4 GCS Backend 設定與 Bootstrap</a></li>
           <li><a class="ka-toc__link" href="#sec-state-surgery">2.5 現代 State 手術工具箱</a></li>
@@ -125,151 +125,215 @@
         </section>
 
         <!-- ================================================================
-             02. 3-Way Reconciliation & Drift Sandbox
+             02. Apply vs Apply -refresh-only Visualizer
              ================================================================ -->
         <section id="sec-three-way" aria-labelledby="heading-three-way">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">2.2 / Three-Way Reconciliation &amp; Drift</span>
-            <h2 id="heading-three-way">三方比對沙盒：Config × State × GCP 雲端實況</h2>
+            <span class="ka-eyebrow">2.2 / Apply vs Apply -refresh-only</span>
+            <h2 id="heading-three-way">視覺化對照：<code>terraform apply</code> vs <code>terraform apply -refresh-only</code></h2>
             <p>
-              先選取下方一個事件注入（例如「工程師偷改 GCP Console」或「重構改名」），觀察三方出現什麼落差；再比較 <strong>「<code>terraform plan</code>（唯讀預覽，不改 <code>.tfstate</code> 檔）」</strong> 與 <strong>「<code>apply -refresh-only</code>（確認後只將外部漂移寫回 <code>.tfstate</code>，不動雲端）」</strong> 的本質差異。
+              選擇一個情境並切換執行指令，沿著「<strong>執行前 → 輸入 <code>yes</code> 前 → 輸入 <code>yes</code> 後</strong>」三個時間點，觀察 <code>.tf</code>、<code>.tfstate</code> 與 GCP <code>Resource</code> 的讀寫箭頭與實質變化。
             </p>
           </div>
 
           <div class="ka-card">
-            <div class="tf-btn-row" id="tf-drift-scenarios" role="group" aria-label="注入三方狀態事件">
-              <button type="button" class="ka-btn ka-btn--sm is-active" data-drift="clean">1. 正常同步（Baseline）</button>
-              <button type="button" class="ka-btn ka-btn--sm" data-drift="hcl-change">2. 修改 HCL 規格（升規 e2-standard-2）</button>
-              <button type="button" class="ka-btn ka-btn--sm ka-btn--warn" data-drift="console-drift">3. 工程師手改 Console（Config Drift）</button>
-              <button type="button" class="ka-btn ka-btn--sm ka-btn--danger" data-drift="outband-del">4. Console 誤刪 VM（雲端消失）</button>
-              <button type="button" class="ka-btn ka-btn--sm ka-btn--danger" data-drift="rename">5. 重構資源改名（web → api_v2）</button>
-            </div>
+            <div class="tf-control-panel">
+              <div class="tf-control-row">
+                <span class="tf-control-label">步驟一｜選擇初始情境</span>
+                <div class="tf-btn-row" id="tf-drift-scenarios" role="group" aria-label="選擇初始情境">
+                  <button type="button" class="ka-btn ka-btn--sm is-active" data-scenario="console-drift">1. Console 手改漂移</button>
+                  <button type="button" class="ka-btn ka-btn--sm" data-scenario="hcl-change">2. 修改 .tf 升規</button>
+                  <button type="button" class="ka-btn ka-btn--sm ka-btn--danger" data-scenario="outband-del">3. Console 誤刪 VM</button>
+                  <button type="button" class="ka-btn ka-btn--sm ka-btn--warn" data-scenario="mixed-both">4. 同時改 .tf ＋ 漂移</button>
+                </div>
+              </div>
 
-            <div class="tf-sandbox-actions">
-              <label class="tf-toggle-chip" for="tf-moved-toggle">
-                <input type="checkbox" id="tf-moved-toggle" />
-                <span>加上 <code>moved { from = ... to = ... }</code> 區塊（重構情境時防止重建）</span>
-              </label>
+              <div class="tf-control-row">
+                <span class="tf-control-label">步驟二｜切換執行指令</span>
+                <div class="ka-segmented" id="tf-cmd-group" role="group" aria-label="切換執行指令">
+                  <button type="button" class="ka-segmented__btn is-active" data-cmd="apply">terraform apply</button>
+                  <button type="button" class="ka-segmented__btn" data-cmd="refresh-only">terraform apply -refresh-only</button>
+                </div>
+              </div>
 
-              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-                <button type="button" class="ka-btn ka-btn--primary ka-btn--sm" id="tf-btn-run-plan">▶ terraform plan（唯讀預覽）</button>
-                <button type="button" class="ka-btn ka-btn--ok ka-btn--sm" id="tf-btn-run-refresh-apply">↻ apply -refresh-only（只更新 .tfstate）</button>
-                <button type="button" class="ka-btn ka-btn--sm" id="tf-btn-reset-drift">↺ 重設基準狀態</button>
+              <div class="tf-phase-bar">
+                <div class="tf-phase-stepper" id="tf-phase-stepper" role="group" aria-label="切換執行階段">
+                  <button type="button" class="tf-phase-step is-active" data-phase="before">1. 執行前（初始落差）</button>
+                  <span class="tf-phase-arrow" aria-hidden="true">→</span>
+                  <button type="button" class="tf-phase-step" data-phase="pre-yes">2. yes 前（Refresh &amp; Plan 預覽）</button>
+                  <span class="tf-phase-arrow" aria-hidden="true">→</span>
+                  <button type="button" class="tf-phase-step" data-phase="after-yes"><span id="tf-phase-after-label">3. yes 後（確認寫入完成）</span></button>
+                </div>
+
+                <div class="tf-phase-actions">
+                  <button type="button" class="ka-btn ka-btn--primary ka-btn--sm" id="tf-btn-primary-step">▶ 執行指令（進入 yes 前）</button>
+                  <button type="button" class="ka-btn ka-btn--danger ka-btn--sm tf-is-hidden" id="tf-btn-cancel-no">✕ 輸入 no 取消</button>
+                  <button type="button" class="ka-btn ka-btn--sm" id="tf-btn-autoplay">▶ 自動演示</button>
+                </div>
               </div>
             </div>
 
-            <div class="tf-threeway-grid">
-              <div class="tf-world-card" id="tf-card-hcl">
-                <div class="tf-world-card__head">
-                  <span class="tf-world-card__title">1. HCL Config (.tf)</span>
-                  <span class="ka-tag ka-tag--accent" id="tf-badge-hcl">期望藍圖</span>
-                </div>
-                <div class="tf-world-kv" id="tf-kv-hcl"></div>
+            <div class="ka-stage" style="margin-bottom:0.9rem;">
+              <div class="ka-legend">
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-info)"></span>唯讀查詢（不改檔／不動雲端）</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-ok)"></span>寫入更新（v2 / 雲端套用）</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-warn)"></span>漂移／待人工同步</span>
+                <span class="ka-legend__item"><span class="ka-legend__swatch" style="background:var(--ka-danger)"></span>雲端刪除／移除紀錄／已取消</span>
               </div>
 
-              <div class="tf-world-card" id="tf-card-state">
-                <div class="tf-world-card__head">
-                  <span class="tf-world-card__title">2. State (.tfstate)</span>
-                  <span class="ka-tag ka-tag--info" id="tf-badge-state">磁碟 / GCS 帳本（v1）</span>
-                </div>
-                <div class="tf-world-kv" id="tf-kv-state"></div>
+              <div class="ka-canvas-wrap">
+                <canvas id="tf-apply-canvas" height="265" aria-label="terraform apply 與 apply -refresh-only 在 yes 前後對 .tf、.tfstate 與 Resource 的資料流向視覺圖"></canvas>
               </div>
 
-              <div class="tf-world-card" id="tf-card-gcp">
-                <div class="tf-world-card__head">
-                  <span class="tf-world-card__title">3. GCP 雲端實況</span>
-                  <span class="ka-tag ka-tag--ok" id="tf-badge-gcp">asia-east1-a</span>
+              <div class="tf-threeway-grid">
+                <div class="tf-world-card" id="tf-card-hcl">
+                  <div class="tf-world-card__head">
+                    <span class="tf-world-card__title">1. .tf 設定檔</span>
+                    <span class="ka-tag ka-tag--accent" id="tf-badge-hcl">期望藍圖</span>
+                  </div>
+                  <div class="tf-world-kv" id="tf-kv-hcl"></div>
+                  <div class="tf-world-card__foot" id="tf-foot-hcl"></div>
                 </div>
-                <div class="tf-world-kv" id="tf-kv-gcp"></div>
+
+                <div class="tf-world-card" id="tf-card-state">
+                  <div class="tf-world-card__head">
+                    <span class="tf-world-card__title">2. .tfstate 帳本</span>
+                    <span class="ka-tag ka-tag--info" id="tf-badge-state">磁碟 / GCS（v1）</span>
+                  </div>
+                  <div class="tf-world-kv" id="tf-kv-state"></div>
+                  <div class="tf-world-card__foot" id="tf-foot-state"></div>
+                </div>
+
+                <div class="tf-world-card" id="tf-card-gcp">
+                  <div class="tf-world-card__head">
+                    <span class="tf-world-card__title">3. Resource 雲端實體</span>
+                    <span class="ka-tag ka-tag--ok" id="tf-badge-gcp">GCP asia-east1-a</span>
+                  </div>
+                  <div class="tf-world-kv" id="tf-kv-gcp"></div>
+                  <div class="tf-world-card__foot" id="tf-foot-gcp"></div>
+                </div>
               </div>
             </div>
 
             <div class="tf-terminal" style="margin-bottom:0.85rem;">
               <div class="tf-terminal__bar">
-                <span id="tf-drift-terminal-cmd">$ terraform plan 模擬輸出</span>
-                <span id="tf-drift-plan-status">待執行：點上方按鈕比較 plan 與 apply -refresh-only</span>
+                <span id="tf-drift-terminal-cmd">$ terraform apply</span>
+                <span id="tf-drift-plan-status">執行前：尚未讀取雲端與帳本</span>
               </div>
               <div class="tf-terminal__body" id="tf-drift-plan-output"></div>
             </div>
 
             <div class="ka-callout ka-callout--info" id="tf-drift-callout" aria-live="polite">
-              <div class="ka-callout__title" id="tf-drift-callout-title">推演說明</div>
+              <div class="ka-callout__title" id="tf-drift-callout-title">狀態說明</div>
               <p id="tf-drift-callout-body"></p>
             </div>
           </div>
 
-          <div class="ka-card" style="margin-top:1.1rem;">
-            <h3 style="margin-top:0;">五大指令與 <code>-refresh=false</code> 一次分清：Planning Modes 兩組配對</h3>
-            <p style="color:var(--ka-ink-2);font-size:0.9rem;margin-top:0.35rem;">
-              只要拆成「<strong>動作</strong>（<code>plan</code>＝唯讀預覽、<code>apply</code>＝確認後寫入）× <strong>範圍</strong>（預設＝讓雲端對齊 <code>.tf</code>、<code>-refresh-only</code>＝單純讓 <code>.tfstate</code> 對齊雲端）」，就不會再把預覽和寫入帳本搞混。
-            </p>
+          <div class="ka-grid-2" style="margin-top:1.1rem;">
+            <article class="ka-card tf-compare-card">
+              <div class="tf-compare-card__head">
+                <h3 class="tf-compare-card__title"><code>terraform apply</code></h3>
+                <span class="ka-tag ka-tag--accent">收斂雲端模式</span>
+              </div>
+              <div class="tf-compare-formula">核心方向：讓 <code>Resource</code> 對齊 <code>.tf</code>，再將結果寫入 <code>.tfstate</code></div>
 
-            <div class="ka-table-wrap">
-              <table class="ka-table">
-                <thead>
-                  <tr>
-                    <th>指令</th>
-                    <th>查雲端 API？</th>
-                    <th>修改 .tfstate？</th>
-                    <th>修改雲端資源？</th>
-                    <th>核心定位與實務注意事項</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><code class="tf-cmd-code">terraform plan</code></td>
-                    <td>是（僅記憶體）</td>
-                    <td>否</td>
-                    <td>否</td>
-                    <td>預設模式預覽：比對「雲端現況 → <code>.tf</code>」並產出變更計畫；對帳本唯讀。Terraform 1.2+ 預設只顯示與本次變更有關的漂移。</td>
-                  </tr>
-                  <tr>
-                    <td><code class="tf-cmd-code">terraform apply</code></td>
-                    <td>是</td>
-                    <td>是*</td>
-                    <td>是</td>
-                    <td>預設模式執行：確認 <code>yes</code> 後修改雲端並寫入帳本。*若雲端已與 <code>.tf</code> 一致（0 變更），會回報 <code>No changes</code> 結束、不會順便把漂移寫回 <code>.tfstate</code>。</td>
-                  </tr>
-                  <tr>
-                    <td><code class="tf-cmd-code">terraform plan -refresh-only</code></td>
-                    <td>是（僅記憶體）</td>
-                    <td>否</td>
-                    <td>否</td>
-                    <td>純對帳模式預覽：忽略 <code>.tf</code> 資源修改，完整列出「舊 <code>.tfstate</code> → 雲端現況」所有漂移（含 <code>ignore_changes</code> 與未宣告欄位）與 <code>output</code> 變動；最適合 CI 定期 Drift 稽核。</td>
-                  </tr>
-                  <tr>
-                    <td><code class="tf-cmd-code">terraform apply -refresh-only</code></td>
-                    <td>是</td>
-                    <td>是（確認後）</td>
-                    <td>否</td>
-                    <td>純對帳模式執行：顯示漂移並等你確認 <code>yes</code> 後只更新 <code>.tfstate</code>（含 <code>output</code>），絕不動雲端資源。若要永久保留外部改動，仍須同步更新 <code>.tf</code>。</td>
-                  </tr>
-                  <tr>
-                    <td><code class="tf-cmd-code">terraform refresh</code><br /><span class="ka-tag ka-tag--danger" style="margin-top:0.25rem;">已棄用</span></td>
-                    <td>是</td>
-                    <td>是（直接覆寫）</td>
-                    <td>否</td>
-                    <td>官方已列為 Deprecated，等同 <code>apply -refresh-only -auto-approve</code>——跳過預覽與確認直接覆寫帳本，憑證或 API 異常時恐誤清整份帳本。</td>
-                  </tr>
-                  <tr>
-                    <td><code class="tf-cmd-code">plan / apply -refresh=false</code></td>
-                    <td>否</td>
-                    <td><code>plan</code> 否 / <code>apply</code> 是</td>
-                    <td><code>plan</code> 否 / <code>apply</code> 是</td>
-                    <td>跳過雲端查詢，直接拿舊 <code>.tfstate</code> 比對 <code>.tf</code>；大型專案偶爾加速用，但會盲於外部漂移，可能誤判 <code>No changes</code>、撞 404/<code>etag</code> 衝突或靜默覆蓋。</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+              <div class="tf-compare-phases">
+                <div class="tf-compare-phase">
+                  <div class="tf-compare-phase__title">yes 前（Refresh &amp; Plan）</div>
+                  <div class="tf-artifact-list">
+                    <div class="tf-artifact-item tf-artifact-item--info">
+                      <div class="tf-artifact-item__name"><span>.tf</span><span>唯讀</span></div>
+                      <span class="tf-artifact-item__desc">讀取期望藍圖，絕不改檔</span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--info">
+                      <div class="tf-artifact-item__name"><span>.tfstate</span><span>唯讀 v1</span></div>
+                      <span class="tf-artifact-item__desc">Refresh 結果只暫存記憶體</span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--info">
+                      <div class="tf-artifact-item__name"><span>Resource</span><span>GET 唯讀</span></div>
+                      <span class="tf-artifact-item__desc">查詢現況與算 Diff，不動雲端</span>
+                    </div>
+                  </div>
+                </div>
 
-            <div class="ka-callout ka-callout--tip" style="margin-top:0.9rem;">
-              <div class="ka-callout__title">實務口訣：遇到外部變動的三種處理路徑（別用錯工具）</div>
-              <ul class="tf-drift-list">
-                <li><strong>既有資源被誤改，想還原成 <code>.tf</code></strong>：直接執行 <code>terraform plan</code> → <code>terraform apply</code> 覆蓋回藍圖並更新帳本。</li>
-                <li><strong>既有資源被緊急修正，想永久保留</strong>：同步修改 <strong><code>.tf</code> 程式碼</strong> ＋ 執行 <strong><code>terraform apply -refresh-only</code></strong>（缺一不可；未更新 <code>.tfstate</code> 會導致 <code>terraform output</code> 與跨專案 <code>terraform_remote_state</code> 讀到舊值）。</li>
-                <li><strong>外部「全新建立」的未納管資源</strong>：<code>refresh</code> 只查詢 <code>.tfstate</code> 既有清單，永遠看不到外部新建資源；想納管請用下方 2.5 節的 <strong><code>import {}</code> 區塊</strong>，否則直接於 Console 刪除。</li>
-              </ul>
-            </div>
+                <div class="tf-compare-phase">
+                  <div class="tf-compare-phase__title">yes 後（確認套用）</div>
+                  <div class="tf-artifact-list">
+                    <div class="tf-artifact-item">
+                      <div class="tf-artifact-item__name"><span>.tf</span><span>不變</span></div>
+                      <span class="tf-artifact-item__desc">永遠不會被指令自動改寫</span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--ok">
+                      <div class="tf-artifact-item__name"><span>.tfstate</span><span>寫入 v2</span></div>
+                      <span class="tf-artifact-item__desc">記錄收斂後的最新資源狀態</span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--ok">
+                      <div class="tf-artifact-item__name"><span>Resource</span><span>寫入變更</span></div>
+                      <span class="tf-artifact-item__desc">更新／補建／還原以對齊 <code>.tf</code></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="tf-compare-card__when"><strong>適用時機</strong>：要套用新的 <code>.tf</code> 變更，或把 GCP 上的誤改、誤刪強制拉回藍圖規格。</p>
+            </article>
+
+            <article class="ka-card tf-compare-card">
+              <div class="tf-compare-card__head">
+                <h3 class="tf-compare-card__title"><code>terraform apply -refresh-only</code></h3>
+                <span class="ka-tag ka-tag--ok">純對帳模式</span>
+              </div>
+              <div class="tf-compare-formula tf-compare-formula--ok">核心方向：讓 <code>.tfstate</code> 對齊 <code>Resource</code>，不動雲端與 <code>.tf</code></div>
+
+              <div class="tf-compare-phases">
+                <div class="tf-compare-phase">
+                  <div class="tf-compare-phase__title">yes 前（Refresh 預覽）</div>
+                  <div class="tf-artifact-list">
+                    <div class="tf-artifact-item">
+                      <div class="tf-artifact-item__name"><span>.tf</span><span>略過變更</span></div>
+                      <span class="tf-artifact-item__desc">忽略資源設定修改，不改檔</span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--info">
+                      <div class="tf-artifact-item__name"><span>.tfstate</span><span>唯讀 v1</span></div>
+                      <span class="tf-artifact-item__desc">僅於記憶體比對外部漂移</span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--info">
+                      <div class="tf-artifact-item__name"><span>Resource</span><span>GET 唯讀</span></div>
+                      <span class="tf-artifact-item__desc">查詢現況，不動雲端實體</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tf-compare-phase">
+                  <div class="tf-compare-phase__title">yes 後（確認對帳）</div>
+                  <div class="tf-artifact-list">
+                    <div class="tf-artifact-item tf-artifact-item--warn">
+                      <div class="tf-artifact-item__name"><span>.tf</span><span>不變</span></div>
+                      <span class="tf-artifact-item__desc">想保留漂移須<strong>人工補改 .tf</strong></span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--ok">
+                      <div class="tf-artifact-item__name"><span>.tfstate</span><span>寫入 v2</span></div>
+                      <span class="tf-artifact-item__desc">將雲端實況（或已刪除）寫回帳本</span>
+                    </div>
+                    <div class="tf-artifact-item tf-artifact-item--info">
+                      <div class="tf-artifact-item__name"><span>Resource</span><span>零異動</span></div>
+                      <span class="tf-artifact-item__desc">絕不呼叫任何雲端寫入 API</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="tf-compare-card__when"><strong>適用時機</strong>：緊急手動調整 GCP 後，想在不觸動線上服務的前提下先把最新現況寫回帳本。</p>
+            </article>
+          </div>
+
+          <div class="ka-callout ka-callout--tip" style="margin-top:1rem;">
+            <div class="ka-callout__title">三個核心鐵律</div>
+            <ul class="tf-drift-list">
+              <li><strong><code>.tf</code> 永遠不會被指令自動改寫</strong>：執行 <code>terraform apply -refresh-only</code> 接受外部變更後，記得人工同步 <code>.tf</code> 程式碼，否則下次正常 <code>terraform apply</code> 仍會把線上手改覆蓋回去。</li>
+              <li><strong>輸入 <code>yes</code> 之前皆為零寫入</strong>：不論哪種指令，Refresh 查回的狀態只會暫存在記憶體供預覽；在提示處輸入 <code>no</code> 取消時，<code>.tfstate</code> 與 GCP <code>Resource</code> 都會維持原狀。</li>
+              <li><strong>外部「全新建立」的資源不會出現在 Refresh 清單</strong>：Refresh 只會查詢 <code>.tfstate</code> 已記錄的既有資源；若要納管未受追蹤的雲端資源，請改用 2.5 節的 <code>import {}</code> 區塊。</li>
+            </ul>
           </div>
         </section>
 

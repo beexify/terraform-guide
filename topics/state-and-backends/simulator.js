@@ -1,6 +1,6 @@
 /* ==========================================================================
    Chapter 2: State & Remote Backends — Interactive Simulators
-   1. 3-Way Reconciliation & Drift Sandbox (Config x State x GCP Reality)
+   1. Apply vs Apply -refresh-only Visualizer (.tf / .tfstate / Resource)
    2. Concurrency & GCS .tflock Animation (HiDPI Canvas + PlaybackController)
    3. Modern State Surgery Decision Tool (import / moved / removed / unlock)
    ========================================================================== */
@@ -16,20 +16,709 @@
   }
 
   /* ========================================================================
-     1. 3-Way Reconciliation & Drift Sandbox
+     1. Apply vs Apply -refresh-only Visualizer
      ======================================================================== */
-  var BASELINE = {
-    hcl: { addr: 'google_compute_instance.web', machine: 'e2-medium', ports: '["443"]', exists: true },
-    state: { addr: 'google_compute_instance.web', id: 'vm-web-8412', machine: 'e2-medium', ports: '["443"]', exists: true },
-    gcp: { name: 'web-01 (vm-web-8412)', machine: 'e2-medium', ports: '["443"]', exists: true }
+  var BASE = {
+    addr: 'google_compute_instance.web',
+    id: 'vm-web-8412',
+    newId: 'vm-web-9527',
+    machine: 'e2-medium',
+    upgradedMachine: 'e2-standard-2',
+    tags: '["https-server"]',
+    driftedTags: '["https-server", "allow-ssh"]',
+    status: 'RUNNING'
   };
 
-  function initDriftSandbox() {
+  var SCENARIOS = {
+    'console-drift': {
+      label: 'Console 手改漂移',
+      tf: { machine: BASE.machine, tags: BASE.tags },
+      state: { exists: true, serial: 'v1', id: BASE.id, machine: BASE.machine, tags: BASE.tags },
+      gcp: { exists: true, id: BASE.id, machine: BASE.machine, tags: BASE.driftedTags, status: BASE.status }
+    },
+    'hcl-change': {
+      label: '修改 .tf 升規',
+      tf: { machine: BASE.upgradedMachine, tags: BASE.tags },
+      state: { exists: true, serial: 'v1', id: BASE.id, machine: BASE.machine, tags: BASE.tags },
+      gcp: { exists: true, id: BASE.id, machine: BASE.machine, tags: BASE.tags, status: BASE.status }
+    },
+    'outband-del': {
+      label: 'Console 誤刪 VM',
+      tf: { machine: BASE.machine, tags: BASE.tags },
+      state: { exists: true, serial: 'v1', id: BASE.id, machine: BASE.machine, tags: BASE.tags },
+      gcp: { exists: false, id: 'null', machine: 'null', tags: 'null', status: 'NOT_FOUND' }
+    },
+    'mixed-both': {
+      label: '同時改 .tf ＋ 漂移',
+      tf: { machine: BASE.upgradedMachine, tags: BASE.tags },
+      state: { exists: true, serial: 'v1', id: BASE.id, machine: BASE.machine, tags: BASE.tags },
+      gcp: { exists: true, id: BASE.id, machine: BASE.machine, tags: BASE.driftedTags, status: BASE.status }
+    }
+  };
+
+  function getScenarioSnapshot(scenarioKey, cmd, phase) {
+    var sc = SCENARIOS[scenarioKey] || SCENARIOS['console-drift'];
+    var isRefreshOnly = cmd === 'refresh-only';
+    var hasDrift = scenarioKey === 'console-drift' || scenarioKey === 'outband-del' || scenarioKey === 'mixed-both';
+    var hasHclDiff = scenarioKey === 'hcl-change' || scenarioKey === 'mixed-both';
+    var hasPrompt = isRefreshOnly ? hasDrift : true;
+    var effectivePhase = phase === 'after-no' && !hasPrompt ? 'pre-yes' : phase;
+
+    var tf = {
+      machine: sc.tf.machine,
+      tags: sc.tf.tags,
+      cardTone: '',
+      badgeText: '期望藍圖',
+      badgeTone: 'ka-tag--accent',
+      rowTones: { machine: hasHclDiff ? 'accent' : '', tags: '' },
+      footTone: '',
+      footText: hasHclDiff ? '已人工修改 machine_type 為 e2-standard-2，等待套用。' : '維持原始宣告設定，尚未執行任何指令。',
+      nodeSub: hasHclDiff ? 'machine: e2-standard-2' : 'tags: ["https-server"]',
+      arrow: null
+    };
+
+    var st = {
+      exists: sc.state.exists,
+      serial: sc.state.serial,
+      id: sc.state.id,
+      machine: sc.state.machine,
+      tags: sc.state.tags,
+      cardTone: '',
+      badgeText: '磁碟 / GCS（v1）',
+      badgeTone: 'ka-tag--info',
+      rowTones: { id: '', machine: '', tags: '' },
+      extraRow: null,
+      footTone: '',
+      footText: '停留在上次套用的 v1 快照，尚未查證雲端。',
+      nodeSub: 'v1 · ' + sc.state.id,
+      arrow: null
+    };
+
+    var gcp = {
+      exists: sc.gcp.exists,
+      id: sc.gcp.id,
+      machine: sc.gcp.machine,
+      tags: sc.gcp.tags,
+      status: sc.gcp.status,
+      cardTone: !sc.gcp.exists ? 'is-danger' : hasDrift ? 'is-changed' : 'is-ok',
+      badgeText: !sc.gcp.exists ? '資源已消失 (404)' : hasDrift ? '發生外部漂移' : '與帳本一致',
+      badgeTone: !sc.gcp.exists ? 'ka-tag--danger' : hasDrift ? 'ka-tag--warn' : 'ka-tag--ok',
+      rowTones: {
+        id: !sc.gcp.exists ? 'danger' : '',
+        machine: !sc.gcp.exists ? 'danger' : '',
+        tags: !sc.gcp.exists ? 'danger' : hasDrift ? 'warn' : '',
+        status: !sc.gcp.exists ? 'danger' : 'ok'
+      },
+      footTone: !sc.gcp.exists ? 'danger' : hasDrift ? 'warn' : '',
+      footText: !sc.gcp.exists
+        ? 'VM 已在 GCP Console 誤刪，API 將回傳 404。'
+        : hasDrift
+        ? '工程師在 Console 手動多加了 "allow-ssh" 標籤。'
+        : '雲端實體與 v1 帳本完全相符。',
+      nodeSub: !sc.gcp.exists ? 'NOT_FOUND (404)' : hasDrift ? 'tags 多出 allow-ssh' : sc.gcp.machine + ' · RUNNING',
+      arrow: null
+    };
+
+    var core = {
+      cmdText: isRefreshOnly ? '$ terraform apply -refresh-only' : '$ terraform apply',
+      badge: '尚未啟動',
+      tone: 'neutral',
+      showMemoryPill: false,
+      memoryText: ''
+    };
+
+    var gapBadges = [];
+    var terminalStatus = '執行前：尚未讀取雲端與帳本';
+    var terminalLines = [];
+    var calloutTone = 'info';
+    var calloutTitle = '';
+    var calloutBody = '';
+
+    // BEFORE phase
+    if (effectivePhase === 'before') {
+      if (scenarioKey === 'console-drift') {
+        gapBadges.push({ from: 1, to: 2, text: '⚠ 漂移落差', tone: 'warn' });
+      } else if (scenarioKey === 'hcl-change') {
+        gapBadges.push({ from: 0, to: 1, text: '✎ 藍圖差異', tone: 'accent' });
+      } else if (scenarioKey === 'outband-del') {
+        gapBadges.push({ from: 1, to: 2, text: '✕ 雲端消失', tone: 'danger' });
+      } else if (scenarioKey === 'mixed-both') {
+        gapBadges.push({ from: 0, to: 1, text: '✎ 升規差異', tone: 'accent' });
+        gapBadges.push({ from: 1, to: 2, text: '⚠ 漂移落差', tone: 'warn' });
+      }
+
+      terminalLines = [
+        { cls: 'tf-diff-muted', text: '# 尚未執行指令：.tf、.tfstate (v1) 與 GCP Resource 處於初始落差狀態。' },
+        { cls: 'tf-diff-muted', text: '# 點擊「▶ 執行指令（進入 yes 前）」或切換指令比較兩種模式的差異。' }
+      ];
+      calloutTone = scenarioKey === 'outband-del' ? 'danger' : hasDrift ? 'warn' : 'info';
+      calloutTitle = '初始狀態：' + sc.label;
+      calloutBody =
+        scenarioKey === 'console-drift'
+          ? 'GCP 上的 VM 被人在 Console 多加了 "allow-ssh"，但 .tf 與 .tfstate (v1) 都還只記錄 ["https-server"]。'
+          : scenarioKey === 'hcl-change'
+          ? '你已在 .tf 把 machine_type 改成 e2-standard-2，但 .tfstate (v1) 與 GCP Resource 仍是 e2-medium。'
+          : scenarioKey === 'outband-del'
+          ? 'VM 已在 Console 被誤刪，但 .tf 仍宣告需要這台主機，.tfstate (v1) 也還留著舊紀錄 vm-web-8412。'
+          : '同時發生兩件事：.tf 改了升規 (e2-standard-2)，而且 GCP Console 又多了手改標籤 "allow-ssh"。';
+    }
+
+    // PRE-YES phase
+    if (effectivePhase === 'pre-yes') {
+      core.showMemoryPill = true;
+      if (!isRefreshOnly) {
+        core.badge = 'yes 前 · 唯讀預覽中';
+        core.tone = 'info';
+        core.memoryText = '記憶體快照：已完成 Refresh 並算出 Plan';
+        tf.cardTone = 'is-info';
+        tf.badgeText = '唯讀讀取';
+        tf.badgeTone = 'ka-tag--info';
+        tf.footTone = 'info';
+        tf.footText = 'Terraform 讀取期望規格作為比對目標，不改寫檔案。';
+        tf.arrow = { dir: 'up', label: '↑ 讀取藍圖', tone: 'info', dashed: false };
+
+        st.cardTone = 'is-info';
+        st.badgeText = '唯讀 v1（未寫檔）';
+        st.badgeTone = 'ka-tag--info';
+        st.extraRow = {
+          k: 'in_memory',
+          v:
+            scenarioKey === 'outband-del'
+              ? '標記 404（未寫檔）'
+              : hasDrift
+              ? '偵測 allow-ssh（未寫檔）'
+              : '與雲端一致（未寫檔）',
+          tone: scenarioKey === 'outband-del' ? 'danger' : hasDrift ? 'warn' : 'info'
+        };
+        st.footTone = 'info';
+        st.footText = '輸入 yes 前磁碟／GCS 上的 .tfstate 仍維持 v1。';
+        st.arrow = { dir: 'up', label: '↑ 讀取 v1', tone: 'info', dashed: false };
+
+        gcp.cardTone = 'is-info';
+        gcp.badgeText = 'GET 唯讀查詢';
+        gcp.badgeTone = 'ka-tag--info';
+        gcp.footTone = 'info';
+        gcp.footText = '僅呼叫 API 查詢現況，等待確認前絕不動雲端資源。';
+        gcp.arrow = { dir: 'up', label: !sc.gcp.exists ? '↑ GET 404' : '↑ GET 現況', tone: 'info', dashed: false };
+
+        terminalStatus = '等待確認：輸入 yes 前為零寫入';
+        if (scenarioKey === 'console-drift') {
+          terminalLines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
+            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_instance" "web" {' },
+            { cls: 'tf-diff-chg', text: '      ~ tags = ["https-server", "allow-ssh"] -> ["https-server"]' },
+            { cls: 'tf-diff-muted', text: '    }' },
+            { cls: 'tf-diff-muted', text: 'Plan: 0 to add, 1 to change, 0 to destroy.' },
+            { cls: 'tf-diff-muted', text: 'Do you want to perform these actions?' },
+            { cls: 'tf-diff-chg', text: '  Enter a value: _' }
+          ];
+          calloutTone = 'info';
+          calloutTitle = 'yes 前（terraform apply）：所有箭頭皆為向上唯讀';
+          calloutBody = '記憶體已偵測到 Console 多了 "allow-ssh"，並規劃還原回 ["https-server"]。此時 .tfstate 仍是 v1、GCP 也尚未被改動。';
+        } else if (scenarioKey === 'hcl-change') {
+          terminalLines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_instance" "web" {' },
+            { cls: 'tf-diff-chg', text: '      ~ machine_type = "e2-medium" -> "e2-standard-2"' },
+            { cls: 'tf-diff-muted', text: '    }' },
+            { cls: 'tf-diff-muted', text: 'Plan: 0 to add, 1 to change, 0 to destroy.' },
+            { cls: 'tf-diff-muted', text: 'Do you want to perform these actions?' },
+            { cls: 'tf-diff-chg', text: '  Enter a value: _' }
+          ];
+          calloutTone = 'info';
+          calloutTitle = 'yes 前（terraform apply）：預覽升規計畫，零寫入';
+          calloutBody = '比對 .tf 與雲端現況後，規劃將 machine_type 原地升級至 e2-standard-2。輸入 yes 前，帳本與雲端都不會發生變化。';
+        } else if (scenarioKey === 'outband-del') {
+          terminalLines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-del', text: 'Note: Object has been deleted outside of Terraform (404 Not Found)' },
+            { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "web" {' },
+            { cls: 'tf-diff-add', text: '      + machine_type = "e2-medium"' },
+            { cls: 'tf-diff-add', text: '      + tags         = ["https-server"]' },
+            { cls: 'tf-diff-add', text: '    }' },
+            { cls: 'tf-diff-muted', text: 'Plan: 1 to add, 0 to change, 0 to destroy.' },
+            { cls: 'tf-diff-chg', text: '  Enter a value: _' }
+          ];
+          calloutTone = 'warn';
+          calloutTitle = 'yes 前（terraform apply）：偵測 404，規劃重新建立 VM';
+          calloutBody = '記憶體快照標記 vm-web-8412 已消失，但 .tf 仍宣告要這台 VM，因此 Plan 顯示 +1 to add。磁碟／GCS 的 .tfstate 仍停在 v1。';
+        } else {
+          terminalLines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
+            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_instance" "web" {' },
+            { cls: 'tf-diff-chg', text: '      ~ machine_type = "e2-medium" -> "e2-standard-2"' },
+            { cls: 'tf-diff-chg', text: '      ~ tags         = ["https-server", "allow-ssh"] -> ["https-server"]' },
+            { cls: 'tf-diff-muted', text: '    }' },
+            { cls: 'tf-diff-muted', text: 'Plan: 0 to add, 1 to change, 0 to destroy.' },
+            { cls: 'tf-diff-chg', text: '  Enter a value: _' }
+          ];
+          calloutTone = 'info';
+          calloutTitle = 'yes 前（terraform apply）：同時納入 .tf 升規與還原漂移';
+          calloutBody = '正常 apply 會以 .tf 為準，計劃一次把機器升規成 e2-standard-2 並移除 Console 手加的 "allow-ssh"。輸入 yes 前皆為唯讀。';
+        }
+      } else {
+        // refresh-only pre-yes
+        core.badge = hasPrompt ? 'yes 前 · 純對帳預覽' : '無需 yes · 結束';
+        core.tone = hasPrompt ? 'info' : 'ok';
+        core.memoryText = hasPrompt
+          ? '記憶體快照：只比對 .tfstate 與 Resource'
+          : '比對完成：雲端與 v1 帳本完全相符';
+
+        tf.cardTone = '';
+        tf.badgeText = '略過資源變更';
+        tf.badgeTone = 'ka-tag';
+        tf.footTone = '';
+        tf.footText = '-refresh-only 刻意忽略 .tf 裡對資源屬性的修改，也不改檔。';
+        tf.arrow = { dir: 'none', label: '略過比對', tone: 'muted', dashed: true };
+
+        st.cardTone = hasPrompt ? 'is-info' : 'is-ok';
+        st.badgeText = '唯讀 v1（未寫檔）';
+        st.badgeTone = hasPrompt ? 'ka-tag--info' : 'ka-tag--ok';
+        st.extraRow = {
+          k: 'in_memory',
+          v:
+            scenarioKey === 'outband-del'
+              ? '偵測 404（待確認移除）'
+              : hasDrift
+              ? '偵測 allow-ssh（未寫檔）'
+              : '無外部漂移',
+          tone: scenarioKey === 'outband-del' ? 'danger' : hasDrift ? 'warn' : 'ok'
+        };
+        st.footTone = hasPrompt ? 'info' : 'ok';
+        st.footText = hasPrompt ? '等待輸入 yes 前，磁碟／GCS 的 .tfstate 仍維持 v1。' : '無任何外部漂移，無需改寫 .tfstate。';
+        st.arrow = { dir: 'up', label: '↑ 讀取 v1', tone: 'info', dashed: false };
+
+        gcp.cardTone = hasPrompt ? 'is-info' : 'is-ok';
+        gcp.badgeText = 'GET 唯讀查詢';
+        gcp.badgeTone = hasPrompt ? 'ka-tag--info' : 'ka-tag--ok';
+        gcp.footTone = 'info';
+        gcp.footText = '只讀取雲端現況，此模式永遠不會呼叫雲端寫入 API。';
+        gcp.arrow = { dir: 'up', label: !sc.gcp.exists ? '↑ GET 404' : '↑ GET 現況', tone: 'info', dashed: false };
+
+        if (!hasPrompt) {
+          terminalStatus = 'No changes. Remote objects match the Terraform state.';
+          terminalLines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-add', text: 'No changes. Your infrastructure still matches the configuration.' },
+            { cls: 'tf-diff-muted', text: '# -refresh-only 略過 .tf 內的 e2-standard-2 升規，直接結束（不會詢問 yes）。' }
+          ];
+          calloutTone = 'ok';
+          calloutTitle = '無外部漂移：直接結束，不會提示輸入 yes';
+          calloutBody = '因為 .tfstate (v1) 與 GCP Resource 都是 e2-medium 且標籤一致，-refresh-only 認為沒有需要對帳的漂移，刻意略過 .tf 的升規直接結束。';
+        } else {
+          terminalStatus = '等待確認：輸入 yes 只更新 .tfstate，不動雲端';
+          if (scenarioKey === 'outband-del') {
+            terminalLines = [
+              { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+              { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
+              { cls: 'tf-diff-del', text: '  # google_compute_instance.web has been deleted' },
+              { cls: 'tf-diff-muted', text: 'Would you like to update the Terraform state to snapshot these changes?' },
+              { cls: 'tf-diff-chg', text: '  Enter a value: _' }
+            ];
+            calloutTone = 'warn';
+            calloutTitle = 'yes 前（apply -refresh-only）：準備只從帳本移除舊紀錄';
+            calloutBody = 'Terraform 只讀取到雲端 404，並詢問是否把「已刪除」同步回 .tfstate；即使你輸入 yes，也不會在 GCP 補建 VM。';
+          } else {
+            terminalLines = [
+              { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+              { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
+              { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_instance" "web" {' },
+              { cls: 'tf-diff-chg', text: '      ~ tags = ["https-server"] -> ["https-server", "allow-ssh"]' },
+              { cls: 'tf-diff-muted', text: '    }' },
+              ...(scenarioKey === 'mixed-both'
+                ? [{ cls: 'tf-diff-muted', text: '  # (-refresh-only 略過 .tf 的 machine_type = "e2-standard-2" 升規)' }]
+                : []),
+              { cls: 'tf-diff-muted', text: 'Would you like to update the Terraform state to snapshot these changes?' },
+              { cls: 'tf-diff-chg', text: '  Enter a value: _' }
+            ];
+            calloutTone = 'info';
+            calloutTitle =
+              scenarioKey === 'mixed-both'
+                ? 'yes 前（apply -refresh-only）：略過 .tf 升規，只準備同步漂移'
+                : 'yes 前（apply -refresh-only）：所有箭頭皆為向上唯讀';
+            calloutBody =
+              scenarioKey === 'mixed-both'
+                ? '-refresh-only 只看到「舊帳本 vs 雲端多出 allow-ssh」，刻意忽略 .tf 的升規。輸入 yes 前 .tfstate 仍是 v1。'
+                : '與 terraform apply 相反，這裡準備將雲端的 "allow-ssh" 記進帳本而不是刪掉它。輸入 yes 前磁碟／GCS 的 .tfstate 仍維持 v1。';
+          }
+        }
+      }
+    }
+
+    // AFTER-NO phase (cancelled at prompt)
+    if (effectivePhase === 'after-no') {
+      core.badge = '已取消 · 零寫入';
+      core.tone = 'danger';
+
+      tf.badgeText = '未改寫';
+      tf.badgeTone = 'ka-tag';
+      tf.footTone = '';
+      tf.footText = '輸入 no 取消後，.tf 維持原狀。';
+      tf.arrow = { dir: 'none', label: '✕ 未異動', tone: 'muted', dashed: true };
+
+      st.cardTone = 'is-danger';
+      st.badgeText = '維持 v1（已取消）';
+      st.badgeTone = 'ka-tag--danger';
+      st.footTone = 'danger';
+      st.footText = '未確認寫入：記憶體快照直接丟棄，.tfstate 仍是 v1。';
+      st.arrow = { dir: 'none', label: '✕ 未寫入', tone: 'danger', dashed: true };
+
+      gcp.footText = '已取消執行：GCP 雲端實體未受任何改動。';
+      gcp.arrow = { dir: 'none', label: '✕ 未異動', tone: 'muted', dashed: true };
+
+      terminalStatus = 'Apply cancelled.（三方皆零寫入）';
+      terminalLines = [
+        { cls: 'tf-diff-muted', text: isRefreshOnly ? 'Would you like to update the Terraform state to snapshot these changes?' : 'Do you want to perform these actions?' },
+        { cls: 'tf-diff-del', text: '  Enter a value: no' },
+        { cls: 'tf-diff-del', text: 'Apply cancelled.' },
+        { cls: 'tf-diff-muted', text: '# .tf、.tfstate (v1) 與 GCP Resource 全部保持原狀。' }
+      ];
+      calloutTone = 'danger';
+      calloutTitle = '已輸入 no 取消：.tfstate 與 Resource 皆零寫入';
+      calloutBody = '在提示階段取消非常安全——Terraform 會直接丟棄記憶體中的 Refresh 與 Plan 快照，磁碟／GCS 上的 .tfstate 仍維持 v1。';
+    }
+
+    // AFTER-YES phase
+    if (effectivePhase === 'after-yes') {
+      if (!isRefreshOnly) {
+        core.badge = 'yes 後 · 套用完成';
+        core.tone = 'ok';
+
+        tf.badgeText = '未自動改寫';
+        tf.badgeTone = 'ka-tag';
+        tf.footTone = '';
+        tf.footText = 'Terraform 永遠不會修改 .tf 原始檔。';
+        tf.arrow = { dir: 'none', label: '✕ 永不改寫', tone: 'muted', dashed: true };
+
+        st.serial = 'v2';
+        st.cardTone = 'is-ok';
+        st.badgeText = '已寫入 v2';
+        st.badgeTone = 'ka-tag--ok';
+        st.arrow = { dir: 'down', label: '↓ WRITE v2', tone: 'ok', dashed: false };
+
+        gcp.exists = true;
+        gcp.status = BASE.status;
+        gcp.cardTone = 'is-ok';
+        gcp.badgeText = scenarioKey === 'outband-del' ? '已補建新 VM' : '已對齊 .tf';
+        gcp.badgeTone = 'ka-tag--ok';
+        gcp.rowTones = { id: '', machine: '', tags: '', status: 'ok' };
+        gcp.footTone = 'ok';
+
+        if (scenarioKey === 'console-drift') {
+          st.machine = BASE.machine;
+          st.tags = BASE.tags;
+          st.rowTones = { id: '', machine: '', tags: 'ok' };
+          st.footTone = 'ok';
+          st.footText = '寫入新序號 v2：記錄還原後的 ["https-server"]。';
+          st.nodeSub = 'v2 · tags 已對齊 .tf';
+
+          gcp.machine = BASE.machine;
+          gcp.tags = BASE.tags;
+          gcp.rowTones.tags = 'ok';
+          gcp.footText = '已呼叫 GCP API 將 Console 手加的 "allow-ssh" 移除。';
+          gcp.nodeSub = 'tags 已還原 ["https-server"]';
+          gcp.arrow = { dir: 'down', label: '↓ WRITE 還原', tone: 'ok', dashed: false };
+
+          terminalStatus = 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.';
+          terminalLines = [
+            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Modifying... [id=vm-web-8412]' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Modifications complete after 3s' },
+            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.' }
+          ];
+          calloutTone = 'ok';
+          calloutTitle = 'yes 後（terraform apply）：雲端已強制還原，帳本寫入 v2';
+          calloutBody = 'GCP Resource 的 "allow-ssh" 已被移除並對齊 .tf，.tfstate 寫入新版本 v2，而 .tf 本身維持不變。';
+        } else if (scenarioKey === 'hcl-change') {
+          st.machine = BASE.upgradedMachine;
+          st.tags = BASE.tags;
+          st.rowTones = { id: '', machine: 'ok', tags: '' };
+          st.footTone = 'ok';
+          st.footText = '寫入新序號 v2：machine_type 更新為 e2-standard-2。';
+          st.nodeSub = 'v2 · e2-standard-2';
+
+          gcp.machine = BASE.upgradedMachine;
+          gcp.tags = BASE.tags;
+          gcp.rowTones.machine = 'ok';
+          gcp.footText = '已完成 GCP VM 原地升級為 e2-standard-2。';
+          gcp.nodeSub = 'e2-standard-2 · RUNNING';
+          gcp.arrow = { dir: 'down', label: '↓ WRITE 升規', tone: 'ok', dashed: false };
+
+          terminalStatus = 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.';
+          terminalLines = [
+            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Modifying... [id=vm-web-8412]' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Modifications complete after 12s' },
+            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.' }
+          ];
+          calloutTone = 'ok';
+          calloutTitle = 'yes 後（terraform apply）：Resource 與 .tfstate 同步升規';
+          calloutBody = 'GCP 主機已升級為 e2-standard-2，.tfstate 同步寫入 v2，三方再次完全一致。';
+        } else if (scenarioKey === 'outband-del') {
+          st.id = BASE.newId;
+          st.machine = BASE.machine;
+          st.tags = BASE.tags;
+          st.rowTones = { id: 'ok', machine: 'ok', tags: '' };
+          st.footTone = 'ok';
+          st.footText = '寫入新序號 v2：已綁定補建後的新 ID ' + BASE.newId + '。';
+          st.nodeSub = 'v2 · ' + BASE.newId;
+
+          gcp.id = BASE.newId;
+          gcp.machine = BASE.machine;
+          gcp.tags = BASE.tags;
+          gcp.rowTones.id = 'ok';
+          gcp.footText = '已在 GCP 補建全新的 VM 實體（ID: ' + BASE.newId + '）。';
+          gcp.nodeSub = '已補建 ' + BASE.newId;
+          gcp.arrow = { dir: 'down', label: '↓ CREATE 新 VM', tone: 'ok', dashed: false };
+
+          terminalStatus = 'Apply complete! Resources: 1 added, 0 changed, 0 destroyed.';
+          terminalLines = [
+            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Creating...' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Creation complete after 18s [id=' + BASE.newId + ']' },
+            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 1 added, 0 changed, 0 destroyed.' }
+          ];
+          calloutTone = 'ok';
+          calloutTitle = 'yes 後（terraform apply）：已補建新 VM 並更新帳本 v2';
+          calloutBody = 'Terraform 在 GCP 重新建立主機並取得新 ID ' + BASE.newId + '，同時寫入 .tfstate v2。舊 ID vm-web-8412 已徹底汰換。';
+        } else {
+          // mixed-both apply after-yes
+          st.machine = BASE.upgradedMachine;
+          st.tags = BASE.tags;
+          st.rowTones = { id: '', machine: 'ok', tags: 'ok' };
+          st.footTone = 'ok';
+          st.footText = '寫入 v2：同時記錄 e2-standard-2 與還原後的 tags。';
+          st.nodeSub = 'v2 · e2-standard-2';
+
+          gcp.machine = BASE.upgradedMachine;
+          gcp.tags = BASE.tags;
+          gcp.rowTones.machine = 'ok';
+          gcp.rowTones.tags = 'ok';
+          gcp.footText = '一次完成兩項寫入：升規至 e2-standard-2 並移除 "allow-ssh"。';
+          gcp.nodeSub = 'e2-standard-2 · 已還原';
+          gcp.arrow = { dir: 'down', label: '↓ WRITE 兩項', tone: 'ok', dashed: false };
+
+          terminalStatus = 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.';
+          terminalLines = [
+            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Modifying... [id=vm-web-8412]' },
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Modifications complete after 14s' },
+            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 1 changed, 0 destroyed.' }
+          ];
+          calloutTone = 'ok';
+          calloutTitle = 'yes 後（terraform apply）：升規與漂移還原一次收斂';
+          calloutBody = 'GCP Resource 已完全對齊 .tf（e2-standard-2 + ["https-server"]），.tfstate 寫入 v2，三方一致。';
+        }
+      } else {
+        // refresh-only after-yes
+        if (!hasPrompt) {
+          // hcl-change + refresh-only
+          core.badge = '已結束 · 無需 yes';
+          core.tone = 'ok';
+
+          tf.cardTone = 'is-changed';
+          tf.badgeText = '升規尚未套用';
+          tf.badgeTone = 'ka-tag--warn';
+          tf.footTone = 'warn';
+          tf.footText = '-refresh-only 略過了 .tf 裡的 e2-standard-2 升規。';
+          tf.arrow = { dir: 'none', label: '○ 未異動', tone: 'muted', dashed: true };
+
+          st.cardTone = 'is-info';
+          st.badgeText = '維持 v1（無寫入）';
+          st.badgeTone = 'ka-tag--info';
+          st.footTone = 'info';
+          st.footText = '無外部漂移，帳本無需改寫仍維持 v1。';
+          st.arrow = { dir: 'none', label: '○ 無變更', tone: 'muted', dashed: true };
+
+          gcp.cardTone = 'is-info';
+          gcp.badgeText = '零異動';
+          gcp.badgeTone = 'ka-tag--info';
+          gcp.footTone = 'info';
+          gcp.footText = '雲端維持 e2-medium，完全沒有寫入請求。';
+          gcp.arrow = { dir: 'none', label: '○ 無變更', tone: 'muted', dashed: true };
+
+          terminalStatus = 'No changes. Remote objects match the Terraform state.';
+          terminalLines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-add', text: 'No changes. Remote objects match the Terraform state.' },
+            { cls: 'tf-diff-muted', text: '# 此情境未出現 yes 提示；若要套用升規請切換回 terraform apply。' }
+          ];
+          calloutTone = 'info';
+          calloutTitle = '結束（無需 yes）：三方檔案與雲端皆零寫入';
+          calloutBody = '因為雲端實況與 .tfstate (v1) 一致，-refresh-only 直接結束不改寫帳本；若你想讓 e2-standard-2 生效，請切回 terraform apply。';
+        } else {
+          core.badge = 'yes 後 · 僅寫入帳本';
+          core.tone = 'ok';
+
+          tf.cardTone = 'is-changed';
+          tf.badgeText = '仍為舊藍圖（待人工同步）';
+          tf.badgeTone = 'ka-tag--warn';
+          tf.footTone = 'warn';
+          tf.footText =
+            scenarioKey === 'outband-del'
+              ? '仍宣告需要 VM！請決定要刪除此 .tf 區塊或改跑 apply 補建。'
+              : scenarioKey === 'mixed-both'
+              ? '升規未套用且 tags 仍為舊值！若要保留 allow-ssh 須人工補改 .tf。'
+              : '未自動改寫！若要永久保留 "allow-ssh"，必須人工同步修改 .tf。';
+          tf.arrow = { dir: 'none', label: '⚠ 仍為舊值', tone: 'warn', dashed: true };
+
+          st.serial = 'v2';
+          st.arrow = { dir: 'down', label: '↓ WRITE v2', tone: 'ok', dashed: false };
+
+          gcp.cardTone = 'is-info';
+          gcp.badgeText = '零異動（未寫入）';
+          gcp.badgeTone = 'ka-tag--info';
+          gcp.footTone = 'info';
+          gcp.footText = '-refresh-only 絕不呼叫 GCP 寫入 API，雲端維持原狀。';
+          gcp.arrow = { dir: 'none', label: '✕ 零寫入', tone: 'info', dashed: true };
+
+          if (scenarioKey === 'outband-del') {
+            st.exists = false;
+            st.id = 'null';
+            st.machine = 'null';
+            st.tags = 'null';
+            st.cardTone = 'is-danger';
+            st.badgeText = '已寫入 v2（紀錄已移除）';
+            st.badgeTone = 'ka-tag--danger';
+            st.rowTones = { id: 'danger', machine: 'danger', tags: 'danger' };
+            st.footTone = 'danger';
+            st.footText = '寫入新序號 v2：已把消失的 vm-web-8412 從帳本移除。';
+            st.nodeSub = 'v2 · 已移除紀錄';
+            gcp.badgeText = '維持 NOT_FOUND';
+            gcp.badgeTone = 'ka-tag--danger';
+            gcp.cardTone = 'is-danger';
+            gcp.footTone = 'danger';
+            gcp.footText = '沒有補建 VM，雲端實體依然不存在。';
+
+            terminalStatus = 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.';
+            terminalLines = [
+              { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+              { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.' },
+              { cls: 'tf-diff-muted', text: '# .tfstate 已寫入 v2（移除舊紀錄），GCP 未補建任何主機。' }
+            ];
+            calloutTone = 'warn';
+            calloutTitle = 'yes 後（apply -refresh-only）：帳本已移除紀錄，雲端零動作';
+            calloutBody = '.tfstate (v2) 已承認 VM 被刪除了，但 GCP 不會自動補建，而 .tf 裡仍留著 resource 區塊（下次正常 apply 才會重開）。';
+          } else {
+            st.cardTone = 'is-ok';
+            st.badgeText = '已寫入 v2（同步漂移）';
+            st.badgeTone = 'ka-tag--ok';
+            st.tags = BASE.driftedTags;
+            st.rowTones = { id: '', machine: '', tags: 'ok' };
+            st.footTone = 'ok';
+            st.footText =
+              scenarioKey === 'mixed-both'
+                ? '寫入 v2：同步 allow-ssh，但 machine_type 仍維持 e2-medium。'
+                : '寫入 v2：已將 GCP 的 "allow-ssh" 標籤同步回帳本。';
+            st.nodeSub = 'v2 · 含 allow-ssh';
+
+            terminalStatus = 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.';
+            terminalLines = [
+              { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+              { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.' },
+              { cls: 'tf-diff-muted', text: '# 寫入目標只有 .tfstate (v2)；GCP Resource 與 .tf 皆未變動。' }
+            ];
+            calloutTone = 'warn';
+            calloutTitle =
+              scenarioKey === 'mixed-both'
+                ? 'yes 後（apply -refresh-only）：只同步漂移到帳本，升規未執行'
+                : 'yes 後（apply -refresh-only）：帳本已寫入 v2，記得補改 .tf！';
+            calloutBody =
+              scenarioKey === 'mixed-both'
+                ? '.tfstate (v2) 已記錄 allow-ssh，但 GCP 機器仍是 e2-medium、.tf 仍是 e2-standard-2＋舊 tags；想收斂成一致狀態仍需人工整理 .tf 並執行正常 apply。'
+                : '.tfstate (v2) 已與雲端同步（含 "allow-ssh"），但 GCP 未異動且 .tf 仍寫 ["https-server"]——別忘了人工補改 .tf，否則下次正常 apply 會把 22 埠關掉。';
+          }
+        }
+      }
+    }
+
+    return {
+      scenarioKey: scenarioKey,
+      cmd: cmd,
+      phase: effectivePhase,
+      hasPrompt: hasPrompt,
+      core: core,
+      tf: tf,
+      state: st,
+      gcp: gcp,
+      gapBadges: gapBadges,
+      terminalStatus: terminalStatus,
+      terminalLines: terminalLines,
+      calloutTone: calloutTone,
+      calloutTitle: calloutTitle,
+      calloutBody: calloutBody
+    };
+  }
+
+  function toneColors(tone, p) {
+    if (tone === 'ok') return { main: p.ok, soft: p.okSoft, border: p.okBorder, fg: p.okFg };
+    if (tone === 'warn') return { main: p.warn, soft: p.warnSoft, border: p.warnBorder, fg: p.warnFg };
+    if (tone === 'danger') return { main: p.danger, soft: p.dangerSoft, border: p.dangerBorder, fg: p.dangerFg };
+    if (tone === 'info') return { main: p.info, soft: p.infoSoft, border: p.infoBorder, fg: p.infoFg };
+    if (tone === 'accent') return { main: p.accent, soft: p.accentSoft, border: p.accentBorder, fg: p.accentFg };
+    return { main: p.muted, soft: p.recessed, border: p.borderStrong, fg: p.ink };
+  }
+
+  function drawFlowConnector(ctx, x1, y1, x2, y2, arrow, p) {
+    var tc = toneColors(arrow.tone, p);
+    ctx.save();
+    ctx.strokeStyle = tc.main;
+    ctx.fillStyle = tc.main;
+    ctx.lineWidth = arrow.dashed ? 1.8 : 2.6;
+    if (arrow.dashed) {
+      ctx.setLineDash([5, 4]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (arrow.dir === 'up' || arrow.dir === 'down') {
+      var tipX = arrow.dir === 'up' ? x1 : x2;
+      var tipY = arrow.dir === 'up' ? y1 : y2;
+      var angle = arrow.dir === 'up' ? Math.atan2(y1 - y2, x1 - x2) : Math.atan2(y2 - y1, x2 - x1);
+      var headLen = 8;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - headLen * Math.cos(angle - Math.PI / 6), tipY - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(tipX - headLen * Math.cos(angle + Math.PI / 6), tipY - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (arrow.label) {
+      ctx.font = '700 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+      var tw = Math.ceil(ctx.measureText(arrow.label).width);
+      var pw = tw + 14;
+      var ph = 22;
+      var mx = (x1 + x2) / 2 - pw / 2;
+      var my = (y1 + y2) / 2 - ph / 2;
+      drawRoundedRect(ctx, mx, my, pw, ph, 11);
+      ctx.fillStyle = tc.soft;
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = tc.border;
+      ctx.stroke();
+      ctx.fillStyle = tc.main;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(arrow.label, mx + pw / 2, my + ph / 2 + 0.5);
+    }
+    ctx.restore();
+  }
+
+  function initApplyVisualizer() {
     var scenarioWrap = document.getElementById('tf-drift-scenarios');
-    var movedToggle = document.getElementById('tf-moved-toggle');
-    var btnPlan = document.getElementById('tf-btn-run-plan');
-    var btnRefreshApply = document.getElementById('tf-btn-run-refresh-apply');
-    var btnReset = document.getElementById('tf-btn-reset-drift');
+    var cmdGroup = document.getElementById('tf-cmd-group');
+    var stepper = document.getElementById('tf-phase-stepper');
+    var afterLabel = document.getElementById('tf-phase-after-label');
+    var btnPrimary = document.getElementById('tf-btn-primary-step');
+    var btnCancel = document.getElementById('tf-btn-cancel-no');
+    var btnAutoplay = document.getElementById('tf-btn-autoplay');
+    var canvas = document.getElementById('tf-apply-canvas');
 
     var cardHcl = document.getElementById('tf-card-hcl');
     var cardState = document.getElementById('tf-card-state');
@@ -40,348 +729,560 @@
     var kvHcl = document.getElementById('tf-kv-hcl');
     var kvState = document.getElementById('tf-kv-state');
     var kvGcp = document.getElementById('tf-kv-gcp');
+    var footHcl = document.getElementById('tf-foot-hcl');
+    var footState = document.getElementById('tf-foot-state');
+    var footGcp = document.getElementById('tf-foot-gcp');
+
     var terminalCmd = document.getElementById('tf-drift-terminal-cmd');
     var planStatus = document.getElementById('tf-drift-plan-status');
     var planOut = document.getElementById('tf-drift-plan-output');
     var callout = document.getElementById('tf-drift-callout');
     var calloutTitle = document.getElementById('tf-drift-callout-title');
     var calloutBody = document.getElementById('tf-drift-callout-body');
-    if (!scenarioWrap || !kvHcl || !planOut) return;
+
+    if (!scenarioWrap || !cmdGroup || !stepper || !canvas || !window.KA) return;
 
     var state = {
-      scenario: 'clean',
-      hasMoved: false,
-      actionMode: 'idle', // 'idle' | 'plan' | 'refresh-apply'
-      tfstateVersion: 'v1', // 'v1' | 'v2'
-      hcl: Object.assign({}, BASELINE.hcl),
-      tfstate: Object.assign({}, BASELINE.state),
-      gcp: Object.assign({}, BASELINE.gcp)
+      scenario: 'console-drift',
+      cmd: 'apply',
+      phase: 'before' // 'before' | 'pre-yes' | 'after-yes' | 'after-no'
     };
+    var autoTimer = null;
+    var currentSnap = null;
 
-    var btns = scenarioWrap.querySelectorAll('[data-drift]');
+    var scenarioBtns = scenarioWrap.querySelectorAll('[data-scenario]');
+    var cmdBtns = cmdGroup.querySelectorAll('[data-cmd]');
+    var phaseBtns = stepper.querySelectorAll('[data-phase]');
+
+    function stopAutoplay() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+      if (btnAutoplay) {
+        btnAutoplay.textContent = '▶ 自動演示';
+        btnAutoplay.classList.remove('is-active');
+      }
+    }
+
+    function startAutoplay() {
+      stopAutoplay();
+      state.phase = 'before';
+      render();
+      if (btnAutoplay) {
+        btnAutoplay.textContent = '⏸ 暫停';
+        btnAutoplay.classList.add('is-active');
+      }
+      autoTimer = setInterval(function () {
+        var snap = getScenarioSnapshot(state.scenario, state.cmd, state.phase);
+        if (state.phase === 'before') {
+          state.phase = 'pre-yes';
+          render();
+        } else if (state.phase === 'pre-yes' && snap.hasPrompt) {
+          state.phase = 'after-yes';
+          render();
+          stopAutoplay();
+        } else {
+          stopAutoplay();
+        }
+      }, 2400);
+    }
 
     function kvRow(k, v, tone) {
       var cls = 'tf-kv-row' + (tone ? ' tf-kv-row--' + tone : '');
       return '<div class="' + cls + '"><span class="tf-kv-row__k">' + esc(k) + '</span><span class="tf-kv-row__v">' + esc(v) + '</span></div>';
     }
 
-    function applyScenario(name) {
-      state.scenario = name;
-      state.actionMode = 'idle';
-      state.tfstateVersion = 'v1';
-      state.hcl = Object.assign({}, BASELINE.hcl);
-      state.tfstate = Object.assign({}, BASELINE.state);
-      state.gcp = Object.assign({}, BASELINE.gcp);
+    function drawApplyCanvas(snap) {
+      if (!snap || !canvas) return;
+      var parentW = (canvas.parentElement && canvas.parentElement.clientWidth) || canvas.clientWidth || 640;
+      var isMobile = parentW < 620;
+      var logicalH = isMobile ? 385 : 265;
+      var setup = window.KA.setupHiDPICanvas(canvas, logicalH);
+      if (!setup || !setup.ctx) return;
+      var ctx = setup.ctx;
+      var w = setup.width;
+      var h = setup.height;
+      var p = window.KA.getPalette();
 
-      if (name === 'hcl-change') {
-        state.hcl.machine = 'e2-standard-2';
-      } else if (name === 'console-drift') {
-        state.gcp.ports = '["443", "22"]';
-      } else if (name === 'outband-del') {
-        state.gcp.exists = false;
-        state.gcp.name = '（已於 Console 刪除）';
-        state.gcp.machine = 'null';
-        state.gcp.ports = 'null';
-      } else if (name === 'rename') {
-        state.hcl.addr = 'google_compute_instance.api_v2';
-      }
+      ctx.clearRect(0, 0, w, h);
 
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle('is-active', btns[i].getAttribute('data-drift') === name);
-      }
-      render();
-    }
+      var coreTc = toneColors(snap.core.tone, p);
 
-    function render() {
-      var hclChanged = state.hcl.machine !== BASELINE.hcl.machine || state.hcl.addr !== BASELINE.hcl.addr;
-      var gcpDrift = !state.gcp.exists || state.gcp.ports !== BASELINE.gcp.ports;
-      var isPlan = state.actionMode === 'plan';
-      var isRefreshApply = state.actionMode === 'refresh-apply';
+      if (isMobile) {
+        var mPad = 14;
+        var mW = w - mPad * 2;
+        var coreH = snap.core.showMemoryPill ? 84 : 64;
 
-      cardHcl.className = 'tf-world-card' + (hclChanged ? ' is-changed' : '');
-      cardGcp.className = 'tf-world-card' + (!state.gcp.exists ? ' is-danger' : gcpDrift ? ' is-changed' : ' is-ok');
+        // Top Core Card
+        drawRoundedRect(ctx, mPad, 12, mW, coreH, 9);
+        ctx.fillStyle = snap.core.tone === 'neutral' ? p.surface : coreTc.soft;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = coreTc.main;
+        ctx.stroke();
 
-      var stateCardTone = '';
-      var stateBadgeText = '磁碟 / GCS 帳本（v1）';
-      var stateBadgeTone = 'ka-tag--info';
-      var stateExtraRow = '';
+        ctx.fillStyle = p.ink;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = '700 12.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
+        ctx.fillText('Terraform Core', mPad + 12, 34, mW - 24);
 
-      if (isPlan) {
-        if (state.scenario === 'console-drift') {
-          stateCardTone = ' is-changed';
-          stateBadgeText = '檔案未改（記憶體偵測漂移）';
-          stateBadgeTone = 'ka-tag--warn';
-          stateExtraRow = kvRow('in_memory_refresh', '["443", "22"]（未寫檔）', 'warn');
-        } else if (state.scenario === 'outband-del') {
-          stateCardTone = ' is-danger';
-          stateBadgeText = '檔案未改（記憶體標記消失）';
-          stateBadgeTone = 'ka-tag--danger';
-          stateExtraRow = kvRow('in_memory_refresh', 'GCP 404（未寫檔）', 'danger');
-        } else if (state.scenario === 'rename' && state.hasMoved) {
-          stateCardTone = ' is-ok';
-          stateBadgeText = '檔案未改（Plan 預覽搬遷）';
-          stateBadgeTone = 'ka-tag--accent';
-          stateExtraRow = kvRow('planned_move', '→ api_v2（待 apply 改寫）', 'accent');
-        } else {
-          stateBadgeText = '檔案未改（v1 唯讀）';
-          stateBadgeTone = 'ka-tag--info';
-          stateExtraRow = kvRow('tfstate_file', '未寫入（plan 為唯讀）', 'info');
+        ctx.fillStyle = coreTc.main;
+        ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.fillText(snap.core.cmdText.replace('$ ', ''), mPad + 12, 53, mW - 24);
+
+        // Mobile core badge
+        ctx.fillStyle = coreTc.main;
+        ctx.font = '700 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(snap.core.badge, mPad + mW - 12, 34, mW * 0.52);
+
+        if (snap.core.showMemoryPill) {
+          drawRoundedRect(ctx, mPad + 12, 62, mW - 24, 22, 5);
+          ctx.fillStyle = p.surface;
+          ctx.fill();
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = coreTc.border;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = p.ink2;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '600 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
+          ctx.fillText(snap.core.memoryText, mPad + mW / 2, 73, mW - 36);
         }
-      } else if (isRefreshApply) {
-        if (state.scenario === 'console-drift') {
-          stateCardTone = ' is-ok';
-          stateBadgeText = '已寫入新帳本（v2）';
-          stateBadgeTone = 'ka-tag--ok';
-          stateExtraRow = kvRow('tfstate_file', '已寫入 v2（GCP 零異動）', 'ok');
-        } else if (state.scenario === 'outband-del') {
-          stateCardTone = ' is-danger';
-          stateBadgeText = '已寫入新帳本（v2）';
-          stateBadgeTone = 'ka-tag--danger';
-          stateExtraRow = kvRow('tfstate_file', '已寫入 v2（帳本已移除）', 'danger');
-        } else {
-          stateBadgeText = '無外部漂移（維持 v1）';
-          stateBadgeTone = 'ka-tag--info';
-          stateExtraRow = kvRow('tfstate_file', '無需改寫（維持 v1）', 'info');
+
+        var nodes = [
+          { title: '1. .tf 設定檔', sub: snap.tf.nodeSub, arrow: snap.tf.arrow, cardTone: snap.tf.cardTone },
+          { title: '2. .tfstate 帳本', sub: snap.state.nodeSub, arrow: snap.state.arrow, cardTone: snap.state.cardTone },
+          { title: '3. Resource 雲端', sub: snap.gcp.nodeSub, arrow: snap.gcp.arrow, cardTone: snap.gcp.cardTone }
+        ];
+
+        var startY = 12 + coreH + 22;
+        var rowGap = 14;
+        var rowH = 74;
+
+        for (var i = 0; i < nodes.length; i++) {
+          var ny = startY + i * (rowH + rowGap);
+          var n = nodes[i];
+          var nTone =
+            n.cardTone === 'is-ok'
+              ? 'ok'
+              : n.cardTone === 'is-changed'
+              ? 'warn'
+              : n.cardTone === 'is-danger'
+              ? 'danger'
+              : n.cardTone === 'is-info'
+              ? 'info'
+              : 'neutral';
+          var nTc = toneColors(nTone, p);
+
+          drawRoundedRect(ctx, mPad, ny, mW, rowH, 8);
+          ctx.fillStyle = nTone === 'neutral' ? p.surface : nTc.soft;
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = nTone === 'neutral' ? p.borderStrong : nTc.main;
+          ctx.stroke();
+
+          ctx.fillStyle = p.ink;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          ctx.font = '700 12.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+          ctx.fillText(n.title, mPad + 12, ny + 29, mW - 135);
+
+          ctx.fillStyle = nTone === 'neutral' ? p.ink2 : nTc.main;
+          ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+          ctx.fillText(n.sub, mPad + 12, ny + 53, mW - 135);
+
+          // Action pill on the right
+          var pillText = n.arrow ? n.arrow.label : '待命';
+          var pillTc = toneColors(n.arrow ? n.arrow.tone : 'neutral', p);
+          ctx.font = '700 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
+          var pillW = Math.min(118, Math.max(76, Math.ceil(ctx.measureText(pillText).width) + 14));
+          var pillX = mPad + mW - pillW - 10;
+          drawRoundedRect(ctx, pillX, ny + 24, pillW, 26, 13);
+          ctx.fillStyle = pillTc.soft;
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = pillTc.border;
+          ctx.stroke();
+          ctx.fillStyle = pillTc.main;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pillText, pillX + pillW / 2, ny + 37, pillW - 10);
         }
-      }
 
-      cardState.className = 'tf-world-card' + stateCardTone;
-
-      badgeHcl.textContent = hclChanged ? '已修改藍圖' : '期望藍圖';
-      badgeHcl.className = 'ka-tag ' + (hclChanged ? 'ka-tag--warn' : 'ka-tag--accent');
-
-      badgeState.textContent = stateBadgeText;
-      badgeState.className = 'ka-tag ' + stateBadgeTone;
-
-      badgeGcp.textContent = !state.gcp.exists ? '雲端資源遺失' : gcpDrift ? '發生 Drift 漂移' : '健康運作';
-      badgeGcp.className = 'ka-tag ' + (!state.gcp.exists ? 'ka-tag--danger' : gcpDrift ? 'ka-tag--warn' : 'ka-tag--ok');
-
-      kvHcl.innerHTML =
-        kvRow('resource', state.hcl.addr, state.hcl.addr !== BASELINE.hcl.addr ? 'warn' : '') +
-        kvRow('machine_type', state.hcl.machine, state.hcl.machine !== BASELINE.hcl.machine ? 'warn' : '') +
-        kvRow('fw_ports', state.hcl.ports, '') +
-        kvRow('moved_block', state.hasMoved ? 'web → api_v2' : '無', state.hasMoved ? 'ok' : '');
-
-      kvState.innerHTML =
-        kvRow('address', state.tfstate.exists ? state.tfstate.addr : '(removed in v2)', !state.tfstate.exists ? 'danger' : '') +
-        kvRow('gcp_id', state.tfstate.exists ? state.tfstate.id : 'null', !state.tfstate.exists ? 'danger' : '') +
-        kvRow('machine_type', state.tfstate.exists ? state.tfstate.machine : 'null', '') +
-        kvRow('fw_ports', state.tfstate.exists ? state.tfstate.ports : 'null', state.tfstate.ports !== BASELINE.state.ports ? 'warn' : '') +
-        stateExtraRow;
-
-      kvGcp.innerHTML =
-        kvRow('instance', state.gcp.name, !state.gcp.exists ? 'danger' : '') +
-        kvRow('machine_type', state.gcp.machine, !state.gcp.exists ? 'danger' : '') +
-        kvRow('fw_ports', state.gcp.ports, state.gcp.ports !== BASELINE.gcp.ports ? 'warn' : '') +
-        kvRow('status', state.gcp.exists ? 'RUNNING' : 'NOT_FOUND', !state.gcp.exists ? 'danger' : 'ok');
-
-      if (terminalCmd) {
-        terminalCmd.textContent = isRefreshApply
-          ? '$ terraform apply -refresh-only 模擬輸出'
-          : '$ terraform plan 模擬輸出';
-      }
-
-      if (state.actionMode === 'idle') {
-        planStatus.textContent = '待執行：點上方按鈕比較 plan 與 apply -refresh-only';
-        planOut.innerHTML =
-          '<span class="tf-diff-line tf-diff-muted"># 尚未執行任何指令。</span>' +
-          '<span class="tf-diff-line tf-diff-muted"># 注意：此時磁碟／GCS 上的 .tfstate 仍停留在 v1，尚未向 GCP API 查證最新現況！</span>';
-        callout.className = 'ka-callout ka-callout--info';
-        calloutTitle.textContent = '事件已注入，請比較兩種執行模式';
-        calloutBody.textContent =
-          state.scenario === 'clean'
-            ? '目前 Config、State 與 GCP 雲端實況完全一致，可分別點擊「terraform plan（唯讀預覽）」與「apply -refresh-only（只更新 .tfstate）」驗證零異動行為。'
-            : '你已經改變了其中一方的狀態。先點「▶ terraform plan（唯讀預覽）」看它如何在不動帳本的情況下算出執行計畫，再點「↻ apply -refresh-only（只更新 .tfstate）」對比真正寫入帳本的差異！';
+        // Subtle gap notice at bottom on mobile in 'before' phase
+        if (snap.gapBadges.length > 0) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = p.muted;
+          ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+          var summary = snap.gapBadges.map(function (g) { return g.text; }).join('  ·  ');
+          ctx.fillText('初始狀態落差：' + summary, w / 2, h - 10, w - 24);
+        }
         return;
       }
 
-      var lines = [];
-      if (isPlan) {
-        if (state.scenario === 'clean') {
-          planStatus.textContent = 'No changes. Infrastructure is up-to-date.';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-add', text: 'No changes. Your infrastructure matches the configuration.' }
-          ];
-          callout.className = 'ka-callout ka-callout--ok';
-          calloutTitle.textContent = '三方一致：零異動收斂';
-          calloutBody.textContent = 'Refresh 確認 GCP 實況與 State 相同，Config 也沒有新變更，Terraform 不會對 GCP 發出任何寫入請求，.tfstate 檔也維持 v1。';
-        } else if (state.scenario === 'hcl-change') {
-          planStatus.textContent = 'Plan: 0 to add, 1 to change, 0 to destroy.';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_instance" "web" {' },
-            { cls: 'tf-diff-chg', text: '      ~ machine_type = "e2-medium" -> "e2-standard-2"' },
-            { cls: 'tf-diff-muted', text: '    }' }
-          ];
-          callout.className = 'ka-callout ka-callout--info';
-          calloutTitle.textContent = '標準變更流程：Config 帶動雲端更新';
-          calloutBody.textContent = '我們只改了 HCL，Refresh 確認雲端與 State 吻合後，Plan 精準產出原地升級計畫（已設定 allow_stopping_for_update = true）。plan 本身對帳本唯讀，待執行 terraform apply 才會升級 VM 並寫入帳本。';
-        } else if (state.scenario === 'console-drift') {
-          planStatus.textContent = 'Note: Objects have changed outside of Terraform · Plan: 0 to add, 1 to change, 0 to destroy.';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-muted', text: 'google_compute_firewall.https: Refreshing state... [id=allow-https]' },
-            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform（偵測到 Console 手改！）' },
-            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_firewall" "https" {' },
-            { cls: 'tf-diff-chg', text: '      ~ allow { ports = ["443", "22"] -> ["443"] }  # 簡化示意；Terraform 將把偷偷開啟的 22 Port 關回藍圖規格' },
-            { cls: 'tf-diff-muted', text: '    }' }
-          ];
-          callout.className = 'ka-callout ka-callout--warn';
-          calloutTitle.textContent = '偵測到 Config Drift！Terraform 會把線上手改「拉回」藍圖規格';
-          calloutBody.textContent = 'Refresh 僅在記憶體偵測到 GCP 多了人為開啟的 22 Port（磁碟／GCS 上的 .tfstate 仍是 v1）。想還原時直接執行 terraform apply 會改回 ["443"]；若確定要保留 22 Port，必須同步修改 HCL 並執行 terraform apply -refresh-only 才會把帳本正式更新（點上方綠色按鈕實測）。';
-        } else if (state.scenario === 'outband-del') {
-          planStatus.textContent = 'Plan: 1 to add, 0 to change, 0 to destroy.';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-del', text: 'Note: Object has been deleted outside of Terraform（GCP 回報 404 Not Found）' },
-            { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "web" {' },
-            { cls: 'tf-diff-add', text: '      + name         = "web-01"' },
-            { cls: 'tf-diff-add', text: '      + machine_type = "e2-medium"' },
-            { cls: 'tf-diff-add', text: '    }' }
-          ];
-          callout.className = 'ka-callout ka-callout--danger';
-          calloutTitle.textContent = '雲端資源遭人誤刪：Plan 記憶體標記消失，並規劃自動補建';
-          calloutBody.textContent = 'Terraform 在記憶體快照中標記 vm-web-8412 已消失（磁碟／GCS 上的 .tfstate 檔尚未改動）；比對 HCL 仍宣告需要這台主機，因此 Plan 顯示 + 1 to add。執行 terraform apply 會補建並更新帳本；若改跑 apply -refresh-only 則只會把帳本紀錄移除而不補建。';
-        } else if (state.scenario === 'rename') {
-          if (state.hasMoved) {
-            planStatus.textContent = 'Plan: 0 to add, 0 to change, 0 to destroy.（1 resource moved in plan without downtime）';
-            lines = [
-              { cls: 'tf-diff-muted', text: 'google_compute_instance.api_v2: Refreshing state... [id=vm-web-8412]' },
-              { cls: 'tf-diff-add', text: '  # google_compute_instance.web has moved to google_compute_instance.api_v2' },
-              { cls: 'tf-diff-add', text: 'Plan: 0 to add, 0 to change, 0 to destroy. Zero GCP API write calls! 線上 VM 零停機。' }
-            ];
-            callout.className = 'ka-callout ka-callout--ok';
-            calloutTitle.textContent = '加上 moved {} 成功化解重建！Plan 僅預覽位址搬遷';
-            calloutBody.textContent = 'moved {} 是在 Plan／Apply 階段執行的位址搬遷（非 Refresh）；目前 plan 僅預覽搬遷計畫，實際執行 terraform apply 後才會把 .tfstate 內的邏輯位址改為 api_v2，對 GCP 零寫入、主機零停機。';
-          } else {
-            planStatus.textContent = 'Plan: 1 to add, 0 to change, 1 to destroy.（危險！改名變成砍舊建新）';
-            lines = [
-              { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-              { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "api_v2" { ... }' },
-              { cls: 'tf-diff-del', text: '  - resource "google_compute_instance" "web" { id = "vm-web-8412" -> null }' }
-            ];
-            callout.className = 'ka-callout ka-callout--danger';
-            calloutTitle.textContent = '重構陷阱！未寫 moved {} 導致 Terraform 以為「要刪舊機、建新機」';
-            calloutBody.textContent = '因為 Terraform 認的是資源位址（web vs api_v2），直接改名會造成毀滅性停機！試著勾選上方的「加上 moved {} 區塊」再執行一次 terraform plan 看看差異。';
-          }
-        }
-      } else if (isRefreshApply) {
-        if (state.scenario === 'clean') {
-          planStatus.textContent = 'No changes. Remote objects match the Terraform state.';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-add', text: 'No changes. Remote objects match the Terraform state.' }
-          ];
-          callout.className = 'ka-callout ka-callout--ok';
-          calloutTitle.textContent = '無外部漂移：.tfstate 維持 v1';
-          calloutBody.textContent = '雲端實況與 .tfstate 完全吻合，因此無需改寫帳本檔案，GCP 也不會被更動。';
-        } else if (state.scenario === 'hcl-change') {
-          planStatus.textContent = 'No changes. Remote objects match the Terraform state.（略過 HCL 修改）';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-add', text: 'No changes. Remote objects match the Terraform state.（-refresh-only 略過 HCL 資源修改）' }
-          ];
-          callout.className = 'ka-callout ka-callout--info';
-          calloutTitle.textContent = '純對帳模式略過 HCL 升規：帳本維持 v1';
-          calloutBody.textContent = '-refresh-only 只核對「舊 State vs GCP 現況」並刻意略過 HCL 升規；要升級 VM 請改跑正常 terraform plan → terraform apply。';
-        } else if (state.scenario === 'console-drift') {
-          planStatus.textContent = 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.（帳本已寫入 v2）';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-muted', text: 'google_compute_firewall.https: Refreshing state... [id=allow-https]' },
-            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
-            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_firewall" "https" {' },
-            { cls: 'tf-diff-chg', text: '      ~ allow { ports = ["443"] -> ["443", "22"] }' },
-            { cls: 'tf-diff-muted', text: '    }' },
-            { cls: 'tf-diff-muted', text: 'Would you like to update the Terraform state to snapshot these changes?' },
-            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
-            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.' }
-          ];
-          callout.className = 'ka-callout ka-callout--warn';
-          calloutTitle.textContent = '帳本已升級至 v2（GCP 未受更動）— 記得同步修改 HCL！';
-          calloutBody.textContent = '帳本已正式寫入 ["443", "22"]（下游 output／terraform_remote_state 同步更新），GCP 未受更動；但 HCL 仍寫 ["443"]，務必同步改寫 HCL，否則下次正常 terraform apply 仍會把 22 Port 關回去！';
-        } else if (state.scenario === 'outband-del') {
-          planStatus.textContent = 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.（帳本已移除消失資源）';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
-            { cls: 'tf-diff-del', text: '  # google_compute_instance.web has been deleted' },
-            { cls: 'tf-diff-muted', text: 'Would you like to update the Terraform state to snapshot these changes?' },
-            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
-            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.' }
-          ];
-          callout.className = 'ka-callout ka-callout--danger';
-          calloutTitle.textContent = '帳本已確認移除消失的 vm-web-8412（GCP 不會自動補建）';
-          calloutBody.textContent = 'v2 帳本已正式反映雲端資源不存在。要復原主機可接著跑正常 terraform apply 補建，不再需要則刪除對應 HCL 區塊。';
-        } else if (state.scenario === 'rename') {
-          planStatus.textContent = 'No changes. Remote objects match the Terraform state.（維持 v1）';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-add', text: 'No drift detected on GCP object vm-web-8412.' }
-          ];
-          callout.className = 'ka-callout ka-callout--info';
-          calloutTitle.textContent = '資源改名非外部雲端漂移：維持 v1 帳本';
-          calloutBody.textContent = '資源改名屬於 HCL 結構重構而非外部雲端漂移，請勾選 moved {} 並以正常 terraform plan → terraform apply 完成零停機帳本搬遷。';
+      // Desktop layout (parentW >= 620, logicalH = 265)
+      var pad = 20;
+      var gap = 22;
+      var boxW = Math.floor((w - pad * 2 - gap * 2) / 3);
+      var xs = [pad, pad + boxW + gap, pad + (boxW + gap) * 2];
+      var cxs = [xs[0] + boxW / 2, xs[1] + boxW / 2, xs[2] + boxW / 2];
+
+      // Core Box (top centered)
+      var coreW = Math.min(w - pad * 2, Math.max(420, boxW * 2 + gap));
+      var coreX = (w - coreW) / 2;
+      var coreY = 16;
+      var coreH = 74;
+
+      drawRoundedRect(ctx, coreX, coreY, coreW, coreH, 10);
+      ctx.fillStyle = snap.core.tone === 'neutral' ? p.surface : coreTc.soft;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = coreTc.main;
+      ctx.stroke();
+
+      ctx.fillStyle = p.ink;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '700 13px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
+      ctx.fillText('Terraform Core', coreX + 16, coreY + 26);
+
+      ctx.fillStyle = coreTc.main;
+      ctx.font = '700 11.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+      ctx.fillText(snap.core.cmdText, coreX + 16, coreY + 46, coreW * 0.62);
+
+      // Core status pill top-right
+      ctx.font = '700 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+      var bText = snap.core.badge;
+      var bW = Math.ceil(ctx.measureText(bText).width) + 18;
+      var bX = coreX + coreW - bW - 14;
+      drawRoundedRect(ctx, bX, coreY + 12, bW, 24, 12);
+      ctx.fillStyle = snap.core.tone === 'neutral' ? p.recessed : coreTc.main;
+      ctx.fill();
+      ctx.fillStyle = snap.core.tone === 'neutral' ? p.ink2 : coreTc.fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bText, bX + bW / 2, coreY + 24);
+
+      if (snap.core.showMemoryPill) {
+        drawRoundedRect(ctx, coreX + 16, coreY + 53, coreW - 32, 16, 4);
+        ctx.fillStyle = p.surface;
+        ctx.fill();
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = coreTc.border;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = p.ink2;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 9.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.fillText(snap.core.memoryText, coreX + coreW / 2, coreY + 61, coreW - 44);
+      } else {
+        ctx.fillStyle = p.muted;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = '500 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.fillText(
+          snap.phase === 'before'
+            ? '等待啟動：執行後才會開始讀取並比對下方三方'
+            : snap.phase === 'after-no'
+            ? '記憶體快照已丟棄，無任何檔案或雲端寫入'
+            : '執行階段完成',
+          coreX + 16,
+          coreY + 64,
+          coreW - 32
+        );
+      }
+
+      // Bottom 3 Nodes
+      var nodeY = 172;
+      var nodeH = 74;
+      var defs = [
+        { title: '1. .tf 設定檔', sub: snap.tf.nodeSub, arrow: snap.tf.arrow, cardTone: snap.tf.cardTone },
+        { title: '2. .tfstate 帳本', sub: snap.state.nodeSub, arrow: snap.state.arrow, cardTone: snap.state.cardTone },
+        { title: '3. Resource 雲端實體', sub: snap.gcp.nodeSub, arrow: snap.gcp.arrow, cardTone: snap.gcp.cardTone }
+      ];
+
+      for (var j = 0; j < defs.length; j++) {
+        var d = defs[j];
+        var dTone =
+          d.cardTone === 'is-ok'
+            ? 'ok'
+            : d.cardTone === 'is-changed'
+            ? 'warn'
+            : d.cardTone === 'is-danger'
+            ? 'danger'
+            : d.cardTone === 'is-info'
+            ? 'info'
+            : 'neutral';
+        var dTc = toneColors(dTone, p);
+
+        drawRoundedRect(ctx, xs[j], nodeY, boxW, nodeH, 9);
+        ctx.fillStyle = dTone === 'neutral' ? p.surface : dTc.soft;
+        ctx.fill();
+        ctx.lineWidth = dTone === 'neutral' ? 1.5 : 2;
+        ctx.strokeStyle = dTone === 'neutral' ? p.borderStrong : dTc.main;
+        ctx.stroke();
+
+        ctx.fillStyle = p.ink;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = '700 12.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.fillText(d.title, cxs[j], nodeY + 30, boxW - 18);
+
+        ctx.fillStyle = dTone === 'neutral' ? p.ink2 : dTc.main;
+        ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
+        ctx.fillText(d.sub, cxs[j], nodeY + 53, boxW - 18);
+
+        // Vertical arrow between Core and Node
+        if (d.arrow) {
+          var anchorX = cxs[j];
+          var coreAnchorX = Math.max(coreX + 46, Math.min(coreX + coreW - 46, anchorX));
+          drawFlowConnector(ctx, coreAnchorX, coreY + coreH + 3, anchorX, nodeY - 3, d.arrow, p);
         }
       }
 
-      planOut.innerHTML = lines
+      // Horizontal gap badges in 'before' phase
+      if (snap.gapBadges.length > 0) {
+        for (var g = 0; g < snap.gapBadges.length; g++) {
+          var gb = snap.gapBadges[g];
+          var gTc = toneColors(gb.tone, p);
+          var gx1 = xs[gb.from] + boxW - 2;
+          var gx2 = xs[gb.to] + 2;
+          var gy = nodeY + nodeH / 2;
+
+          ctx.save();
+          ctx.strokeStyle = gTc.main;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(gx1, gy);
+          ctx.lineTo(gx2, gy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = '700 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
+          var gw = Math.ceil(ctx.measureText(gb.text).width) + 12;
+          var gmx = (gx1 + gx2) / 2 - gw / 2;
+          var gmy = nodeY - 36;
+          drawRoundedRect(ctx, gmx, gmy, gw, 22, 11);
+          ctx.fillStyle = gTc.soft;
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = gTc.border;
+          ctx.stroke();
+          ctx.fillStyle = gTc.main;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(gb.text, gmx + gw / 2, gmy + 11);
+
+          // Tiny connector tick from label down to dashed gap line
+          ctx.strokeStyle = gTc.border;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo((gx1 + gx2) / 2, gmy + 22);
+          ctx.lineTo((gx1 + gx2) / 2, gy - 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    function render() {
+      var snap = getScenarioSnapshot(state.scenario, state.cmd, state.phase);
+      currentSnap = snap;
+
+      // Sync buttons
+      for (var i = 0; i < scenarioBtns.length; i++) {
+        scenarioBtns[i].classList.toggle('is-active', scenarioBtns[i].getAttribute('data-scenario') === state.scenario);
+      }
+      for (var j = 0; j < cmdBtns.length; j++) {
+        cmdBtns[j].classList.toggle('is-active', cmdBtns[j].getAttribute('data-cmd') === state.cmd);
+      }
+
+      if (afterLabel) {
+        afterLabel.textContent = snap.hasPrompt ? '3. yes 後（確認寫入完成）' : '3. 結束（無需 yes）';
+      }
+
+      for (var k = 0; k < phaseBtns.length; k++) {
+        var ph = phaseBtns[k].getAttribute('data-phase');
+        phaseBtns[k].classList.remove('is-active', 'is-passed', 'is-cancelled');
+        if (snap.phase === 'before') {
+          if (ph === 'before') phaseBtns[k].classList.add('is-active');
+        } else if (snap.phase === 'pre-yes') {
+          if (ph === 'before') phaseBtns[k].classList.add('is-passed');
+          if (ph === 'pre-yes') phaseBtns[k].classList.add('is-active');
+        } else if (snap.phase === 'after-yes') {
+          if (ph === 'before' || ph === 'pre-yes') phaseBtns[k].classList.add('is-passed');
+          if (ph === 'after-yes') phaseBtns[k].classList.add('is-active');
+        } else if (snap.phase === 'after-no') {
+          if (ph === 'before') phaseBtns[k].classList.add('is-passed');
+          if (ph === 'pre-yes') phaseBtns[k].classList.add('is-cancelled');
+        }
+      }
+
+      // Primary action button & Cancel button
+      if (btnPrimary) {
+        btnPrimary.classList.remove('ka-btn--primary', 'ka-btn--ok');
+        if (snap.phase === 'before') {
+          btnPrimary.textContent = '▶ 執行指令（進入 yes 前）';
+          btnPrimary.classList.add('ka-btn--primary');
+        } else if (snap.phase === 'pre-yes') {
+          if (snap.hasPrompt) {
+            btnPrimary.textContent = '✓ 輸入 yes 確認寫入';
+            btnPrimary.classList.add('ka-btn--ok');
+          } else {
+            btnPrimary.textContent = '→ 查看結束結果';
+            btnPrimary.classList.add('ka-btn--primary');
+          }
+        } else {
+          btnPrimary.textContent = '↺ 回到執行前';
+        }
+      }
+
+      if (btnCancel) {
+        var showCancel = snap.phase === 'pre-yes' && snap.hasPrompt;
+        btnCancel.classList.toggle('tf-is-hidden', !showCancel);
+      }
+
+      // Update 3 world cards
+      cardHcl.className = 'tf-world-card' + (snap.tf.cardTone ? ' ' + snap.tf.cardTone : '');
+      badgeHcl.textContent = snap.tf.badgeText;
+      badgeHcl.className = 'ka-tag ' + snap.tf.badgeTone;
+      kvHcl.innerHTML =
+        kvRow('resource', BASE.addr, '') +
+        kvRow('machine_type', snap.tf.machine, snap.tf.rowTones.machine) +
+        kvRow('tags', snap.tf.tags, snap.tf.rowTones.tags);
+      footHcl.className = 'tf-world-card__foot' + (snap.tf.footTone ? ' tf-world-card__foot--' + snap.tf.footTone : '');
+      footHcl.textContent = snap.tf.footText;
+
+      cardState.className = 'tf-world-card' + (snap.state.cardTone ? ' ' + snap.state.cardTone : '');
+      badgeState.textContent = snap.state.badgeText;
+      badgeState.className = 'ka-tag ' + snap.state.badgeTone;
+      kvState.innerHTML =
+        kvRow('serial', snap.state.serial, snap.state.serial === 'v2' ? 'ok' : '') +
+        kvRow('gcp_id', snap.state.exists ? snap.state.id : '(removed)', snap.state.rowTones.id) +
+        kvRow('machine_type', snap.state.machine, snap.state.rowTones.machine) +
+        kvRow('tags', snap.state.tags, snap.state.rowTones.tags) +
+        (snap.state.extraRow ? kvRow(snap.state.extraRow.k, snap.state.extraRow.v, snap.state.extraRow.tone) : '');
+      footState.className = 'tf-world-card__foot' + (snap.state.footTone ? ' tf-world-card__foot--' + snap.state.footTone : '');
+      footState.textContent = snap.state.footText;
+
+      cardGcp.className = 'tf-world-card' + (snap.gcp.cardTone ? ' ' + snap.gcp.cardTone : '');
+      badgeGcp.textContent = snap.gcp.badgeText;
+      badgeGcp.className = 'ka-tag ' + snap.gcp.badgeTone;
+      kvGcp.innerHTML =
+        kvRow('instance_id', snap.gcp.exists ? snap.gcp.id : '（已刪除）', snap.gcp.rowTones.id) +
+        kvRow('machine_type', snap.gcp.machine, snap.gcp.rowTones.machine) +
+        kvRow('tags', snap.gcp.tags, snap.gcp.rowTones.tags) +
+        kvRow('status', snap.gcp.status, snap.gcp.rowTones.status);
+      footGcp.className = 'tf-world-card__foot' + (snap.gcp.footTone ? ' tf-world-card__foot--' + snap.gcp.footTone : '');
+      footGcp.textContent = snap.gcp.footText;
+
+      // Update terminal
+      terminalCmd.textContent = snap.core.cmdText;
+      planStatus.textContent = snap.terminalStatus;
+      planOut.innerHTML = snap.terminalLines
         .map(function (ln) {
           return '<span class="tf-diff-line ' + esc(ln.cls) + '">' + esc(ln.text) + '</span>';
         })
         .join('');
+
+      // Update callout
+      callout.className = 'ka-callout ka-callout--' + snap.calloutTone;
+      calloutTitle.textContent = snap.calloutTitle;
+      calloutBody.textContent = snap.calloutBody;
+
+      // Draw Canvas
+      drawApplyCanvas(snap);
     }
 
-    for (var i = 0; i < btns.length; i++) {
+    for (var s = 0; s < scenarioBtns.length; s++) {
       (function (btn) {
         btn.addEventListener('click', function () {
-          applyScenario(btn.getAttribute('data-drift'));
+          stopAutoplay();
+          state.scenario = btn.getAttribute('data-scenario');
+          state.phase = 'before';
+          render();
         });
-      })(btns[i]);
+      })(scenarioBtns[s]);
     }
 
-    if (movedToggle) {
-      movedToggle.addEventListener('change', function () {
-        state.hasMoved = movedToggle.checked;
-        render();
-      });
+    for (var c = 0; c < cmdBtns.length; c++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          stopAutoplay();
+          state.cmd = btn.getAttribute('data-cmd');
+          var nextSnap = getScenarioSnapshot(state.scenario, state.cmd, state.phase);
+          if (state.phase === 'after-no' && !nextSnap.hasPrompt) {
+            state.phase = 'pre-yes';
+          }
+          render();
+        });
+      })(cmdBtns[c]);
     }
 
-    if (btnPlan) {
-      btnPlan.addEventListener('click', function () {
-        state.actionMode = 'plan';
-        state.tfstateVersion = 'v1';
-        state.tfstate = Object.assign({}, BASELINE.state);
-        render();
-      });
+    for (var pIdx = 0; pIdx < phaseBtns.length; pIdx++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          stopAutoplay();
+          state.phase = btn.getAttribute('data-phase');
+          render();
+        });
+      })(phaseBtns[pIdx]);
     }
 
-    if (btnRefreshApply) {
-      btnRefreshApply.addEventListener('click', function () {
-        state.actionMode = 'refresh-apply';
-        state.tfstateVersion = 'v1';
-        state.tfstate = Object.assign({}, BASELINE.state);
-        if (state.scenario === 'console-drift') {
-          state.tfstate.ports = state.gcp.ports;
-          state.tfstateVersion = 'v2';
-        } else if (state.scenario === 'outband-del') {
-          state.tfstate.exists = false;
-          state.tfstateVersion = 'v2';
+    if (btnPrimary) {
+      btnPrimary.addEventListener('click', function () {
+        stopAutoplay();
+        if (state.phase === 'before') {
+          state.phase = 'pre-yes';
+        } else if (state.phase === 'pre-yes') {
+          state.phase = 'after-yes';
+        } else {
+          state.phase = 'before';
         }
         render();
       });
     }
 
-    if (btnReset) {
-      btnReset.addEventListener('click', function () {
-        state.hasMoved = false;
-        if (movedToggle) movedToggle.checked = false;
-        applyScenario('clean');
+    if (btnCancel) {
+      btnCancel.addEventListener('click', function () {
+        stopAutoplay();
+        state.phase = 'after-no';
+        render();
       });
     }
 
-    applyScenario('clean');
+    if (btnAutoplay) {
+      btnAutoplay.addEventListener('click', function () {
+        if (autoTimer) {
+          stopAutoplay();
+        } else {
+          startAutoplay();
+        }
+      });
+    }
+
+    window.addEventListener('ka:themechange', function () {
+      if (currentSnap) drawApplyCanvas(currentSnap);
+    });
+
+    var applyResizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(applyResizeTimer);
+      applyResizeTimer = setTimeout(function () {
+        if (currentSnap) drawApplyCanvas(currentSnap);
+      }, 120);
+    });
+
+    render();
   }
 
   /* ========================================================================
@@ -956,7 +1857,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    initDriftSandbox();
+    initApplyVisualizer();
     initGcsLockPlayer();
     initSurgeryTool();
   });

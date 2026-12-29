@@ -58,12 +58,12 @@
       zhTitle: '三方比對收斂機制、Config Drift 偵測與 GCS 原生 State Lock 實戰',
       subtitle: '為什麼 Terraform 一定要有 State 帳本？多人同時 Apply 要如何靠 GCS 鎖定避免狀態毀損？',
       summary:
-        '透過 Config × State × GCP 雲端實況三方沙盒，親手注入 Console 手改漂移（Drift）、誤刪資源與資源改名事件；搭配 GCS Remote Backend 原生 .tflock 鎖定動畫與現代 import / moved / removed 區塊工具箱，掌握團隊零衝突協作關鍵。',
+        '透過視覺化互動沙盒對比 terraform apply 與 terraform apply -refresh-only 在 yes 前後對 .tf、.tfstate 與 GCP Resource 的實質變化；搭配 GCS Remote Backend 原生 .tflock 鎖定動畫與現代 import / moved / removed 區塊工具箱，掌握團隊零衝突協作關鍵。',
       path: 'topics/state-and-backends/index.html',
       previewKind: 'state-lock',
       tags: ['tfstate', 'GCS Backend', 'State Lock', 'Config Drift', 'moved / import'],
       highlights: [
-        'Config × State × GCP 實況三方沙盒：注入手改 Console 漂移與誤刪事件，即時對比 terraform plan（唯讀預覽）與 apply -refresh-only（同步帳本）',
+        'apply vs apply -refresh-only 視覺沙盒：沿著「執行前 → yes 前 → yes 後」直覺看懂 .tf、.tfstate 與 GCP Resource 的讀寫流向與變化',
         '併發寫入與 GCS 鎖定動畫：對比 Local 無鎖碰撞災難與 GCS 原生 .tflock ＋ Versioning 防護',
         'GCS Backend 與 Bootstrap 範本：含 Uniform Bucket-Level Access、Versioning 與 prevent_destroy 防誤刪',
         'State 手術決策工具：快速選用現代宣告式 import / moved / removed 區塊取代危險手動操作'
