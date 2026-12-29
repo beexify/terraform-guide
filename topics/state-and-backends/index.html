@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>State 狀態機制、Remote Backend 與漂移治理 · Terraform Interactive Guide</title>
+  <title>第 2 章：State 狀態機制、Remote Backend 與漂移治理 · Terraform Interactive Guide</title>
   <meta
     name="description"
     content="透過三方比對 Drift 沙盒、GCS 原生 .tflock 鎖定併發動畫與現代 import/moved/removed 手術工具箱，掌握 Terraform 團隊協作核心。"
@@ -26,14 +26,14 @@
     <section class="ka-hero">
       <div class="ka-container">
         <div class="ka-meta-row">
-          <span class="ka-tag ka-tag--accent">第 2 課 · State 與協作</span>
+          <span class="ka-tag ka-tag--accent">第 2 章 · State 與協作</span>
           <span class="ka-tag">約 14 分鐘互動圖解</span>
           <span class="ka-tag ka-tag--info">GCS Backend &amp; Drift</span>
         </div>
         <h1>State 狀態機制、Remote Backend 與漂移治理</h1>
         <div class="ka-hero__subtitle">Config × State × GCP 實況三方比對、GCS 原生鎖定（.tflock）與零停機重構</div>
         <p class="ka-lead">
-          <code>terraform.tfstate</code> 是整個 Terraform 最關鍵、也最容易出事故的元件。如果 State 遺失或兩人同時覆寫，Terraform 就會對線上資源失去記憶。這一課帶你透過三方沙盒與 GCS 鎖定動畫，看懂 State 的真實運作與安全治理方法。
+          <code>terraform.tfstate</code> 是整個 Terraform 最關鍵、也最容易出事故的元件。如果 State 遺失或兩人同時覆寫，Terraform 就會對線上資源失去記憶。這一章帶你透過三方沙盒與 GCS 鎖定動畫，看懂 State 的真實運作與安全治理方法。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
@@ -52,12 +52,12 @@
       <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
         <div class="ka-toc__title">章節目錄</div>
         <ul class="ka-toc__list">
-          <li><a class="ka-toc__link is-active" href="#sec-why-state">01 為什麼需要 State</a></li>
-          <li><a class="ka-toc__link" href="#sec-three-way">02 三方比對與 Drift 沙盒</a></li>
-          <li><a class="ka-toc__link" href="#sec-gcs-lock">03 GCS Remote Backend 鎖定</a></li>
-          <li><a class="ka-toc__link" href="#sec-gcs-setup">04 GCS Backend 設定與 Bootstrap</a></li>
-          <li><a class="ka-toc__link" href="#sec-state-surgery">05 現代 State 手術工具箱</a></li>
-          <li><a class="ka-toc__link" href="#sec-state-security">06 State 資安與操作禁忌</a></li>
+          <li><a class="ka-toc__link is-active" href="#sec-why-state">2.1 為什麼需要 State</a></li>
+          <li><a class="ka-toc__link" href="#sec-three-way">2.2 三方比對與 Drift 沙盒</a></li>
+          <li><a class="ka-toc__link" href="#sec-gcs-lock">2.3 GCS Remote Backend 鎖定</a></li>
+          <li><a class="ka-toc__link" href="#sec-gcs-setup">2.4 GCS Backend 設定與 Bootstrap</a></li>
+          <li><a class="ka-toc__link" href="#sec-state-surgery">2.5 現代 State 手術工具箱</a></li>
+          <li><a class="ka-toc__link" href="#sec-state-security">2.6 State 資安與操作禁忌</a></li>
         </ul>
       </aside>
 
@@ -67,7 +67,7 @@
              ================================================================ -->
         <section id="sec-why-state" aria-labelledby="heading-why-state">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">01 / Purpose of Terraform State</span>
+            <span class="ka-eyebrow">2.1 / Purpose of Terraform State</span>
             <h2 id="heading-why-state">為什麼 Terraform 不能只靠 <code>.tf</code> 檔直接去雲端比對？</h2>
             <p>
               HCL 藍圖寫的是「我們想要什麼」，但它不會記錄「當初在 GCP 建出來的實體資源 ID 是什麼」。State 帳本正是連結程式碼與雲端真實世界的唯一橋樑。
@@ -129,7 +129,7 @@
              ================================================================ -->
         <section id="sec-three-way" aria-labelledby="heading-three-way">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">02 / Three-Way Reconciliation &amp; Drift</span>
+            <span class="ka-eyebrow">2.2 / Three-Way Reconciliation &amp; Drift</span>
             <h2 id="heading-three-way">三方比對沙盒：Config × State × GCP 雲端實況</h2>
             <p>
               先選取下方一個事件注入（例如「工程師偷改 GCP Console」或「重構改名」），觀察三方出現什麼落差；再比較 <strong>「<code>terraform plan</code>（唯讀預覽，不改 <code>.tfstate</code> 檔）」</strong> 與 <strong>「<code>apply -refresh-only</code>（確認後只將外部漂移寫回 <code>.tfstate</code>，不動雲端）」</strong> 的本質差異。
@@ -267,7 +267,7 @@
               <ul class="tf-drift-list">
                 <li><strong>既有資源被誤改，想還原成 <code>.tf</code></strong>：直接執行 <code>terraform plan</code> → <code>terraform apply</code> 覆蓋回藍圖並更新帳本。</li>
                 <li><strong>既有資源被緊急修正，想永久保留</strong>：同步修改 <strong><code>.tf</code> 程式碼</strong> ＋ 執行 <strong><code>terraform apply -refresh-only</code></strong>（缺一不可；未更新 <code>.tfstate</code> 會導致 <code>terraform output</code> 與跨專案 <code>terraform_remote_state</code> 讀到舊值）。</li>
-                <li><strong>外部「全新建立」的未納管資源</strong>：<code>refresh</code> 只查詢 <code>.tfstate</code> 既有清單，永遠看不到外部新建資源；想納管請用下方第 05 節的 <strong><code>import {}</code> 區塊</strong>，否則直接於 Console 刪除。</li>
+                <li><strong>外部「全新建立」的未納管資源</strong>：<code>refresh</code> 只查詢 <code>.tfstate</code> 既有清單，永遠看不到外部新建資源；想納管請用下方 2.5 節的 <strong><code>import {}</code> 區塊</strong>，否則直接於 Console 刪除。</li>
               </ul>
             </div>
           </div>
@@ -278,7 +278,7 @@
              ================================================================ -->
         <section id="sec-gcs-lock" aria-labelledby="heading-gcs-lock">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">03 / Remote Backend &amp; Locking</span>
+            <span class="ka-eyebrow">2.3 / Remote Backend &amp; Locking</span>
             <h2 id="heading-gcs-lock">多人協作必備：GCS Remote Backend 與原生鎖定機制</h2>
             <p>
               當兩位工程師或兩條 CI/CD 管線同時執行 <code>terraform apply</code> 時，若沒有 State Lock 保護，後寫入的人會直接覆寫前者紀錄導致狀態錯亂。切換下方模式，比較 <strong>Local 無鎖碰撞</strong> 與 <strong>GCS 原生 <code>.tflock</code> 鎖定</strong> 的差異。
@@ -337,7 +337,7 @@
              ================================================================ -->
         <section id="sec-gcs-setup" aria-labelledby="heading-gcs-setup">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">04 / GCS Backend Configuration</span>
+            <span class="ka-eyebrow">2.4 / GCS Backend Configuration</span>
             <h2 id="heading-gcs-setup">GCS Backend 標準設定與 Bootstrap 先有雞還是先有蛋</h2>
             <p>
               存放 State 的 GCS Bucket 本身也是 GCP 資源。實務上會透過一個輕量的 <code>bootstrap/</code> 腳本或先開好 Bucket（務必開啟 <strong>Object Versioning</strong> 與 <strong>Uniform Bucket-Level Access</strong>），再讓各業務環境把 State 指向它。
@@ -417,7 +417,7 @@
              ================================================================ -->
         <section id="sec-state-surgery" aria-labelledby="heading-state-surgery">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">05 / Modern State Surgery</span>
+            <span class="ka-eyebrow">2.5 / Modern State Surgery</span>
             <h2 id="heading-state-surgery">現代 State 手術工具箱：優先用宣告式區塊取代直接改帳本</h2>
             <p>
               過去重構或納管資源常要工程師在終端機直接輸入危險的 <code>terraform state mv/rm</code>（沒有 PR 紀錄也沒有 Plan 預覽）。現代 Terraform（1.1+ ～ 1.7+）已經全面支援寫進 Git 的宣告式手術區塊。選擇常見情境查看最佳解：
@@ -482,7 +482,7 @@
              ================================================================ -->
         <section id="sec-state-security" aria-labelledby="heading-state-security">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">06 / State Security &amp; Governance</span>
+            <span class="ka-eyebrow">2.6 / State Security &amp; Governance</span>
             <h2 id="heading-state-security">State 資安防線與工程操作禁忌</h2>
             <p>記住以下四條防線，就能大幅降低正式環境 State 外洩或毀損的風險。</p>
           </div>

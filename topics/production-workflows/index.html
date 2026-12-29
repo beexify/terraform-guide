@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>多環境架構、安全權限與生產 CI/CD 實戰 · Terraform Interactive Guide</title>
+  <title>第 4 章：多環境架構、安全權限與生產 CI/CD 實戰 · Terraform Interactive Guide</title>
   <meta
     name="description"
     content="比較多環境隔離策略、演練 GitHub Actions + GCP WIF 無靜態金鑰 CI/CD 管線與資安攔截劇本、掌握 Blast Radius 切分與上線檢核表。"
@@ -26,14 +26,14 @@
     <section class="ka-hero">
       <div class="ka-container">
         <div class="ka-meta-row">
-          <span class="ka-tag ka-tag--accent">第 4 課 · 生產與 CI/CD</span>
+          <span class="ka-tag ka-tag--accent">第 4 章 · 生產與 CI/CD</span>
           <span class="ka-tag">約 15 分鐘互動圖解</span>
           <span class="ka-tag ka-tag--info">GCP WIF · GitHub Actions</span>
         </div>
         <h1>多環境架構、安全權限與生產 CI/CD 實戰</h1>
         <div class="ka-hero__subtitle">Blast Radius 爆炸半徑隔離、無靜態金鑰 WIF 與 GitOps PR 審核流程</div>
         <p class="ka-lead">
-          真正進入多人團隊與正式環境後，最大的挑戰不再是「寫出 HCL」，而是「改 dev 時會不會不小心炸掉 prod？」以及「如何徹底拔掉容易外洩的 Service Account JSON 金鑰」。這一課透過多環境選型、3 組 CI/CD 劇本動畫與上線就緒檢核表，帶你建立生產級 IaC 防線。
+          真正進入多人團隊與正式環境後，最大的挑戰不再是「寫出 HCL」，而是「改 dev 時會不會不小心炸掉 prod？」以及「如何徹底拔掉容易外洩的 Service Account JSON 金鑰」。這一章透過多環境選型、3 組 CI/CD 劇本動畫與上線就緒檢核表，帶你建立生產級 IaC 防線。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
@@ -52,12 +52,12 @@
       <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
         <div class="ka-toc__title">章節目錄</div>
         <ul class="ka-toc__list">
-          <li><a class="ka-toc__link is-active" href="#sec-multi-env">01 多環境隔離策略</a></li>
-          <li><a class="ka-toc__link" href="#sec-cicd">02 CI/CD 管線 3 劇本</a></li>
-          <li><a class="ka-toc__link" href="#sec-wif">03 WIF 無金鑰與雙 SA</a></li>
-          <li><a class="ka-toc__link" href="#sec-blast-radius">04 Blast Radius State 切分</a></li>
-          <li><a class="ka-toc__link" href="#sec-readiness">05 生產就緒檢核表</a></li>
-          <li><a class="ka-toc__link" href="#sec-trilogy">06 雲端基礎設施三部曲</a></li>
+          <li><a class="ka-toc__link is-active" href="#sec-multi-env">4.1 多環境隔離策略</a></li>
+          <li><a class="ka-toc__link" href="#sec-cicd">4.2 CI/CD 管線 3 劇本</a></li>
+          <li><a class="ka-toc__link" href="#sec-wif">4.3 WIF 無金鑰與雙 SA</a></li>
+          <li><a class="ka-toc__link" href="#sec-blast-radius">4.4 Blast Radius State 切分</a></li>
+          <li><a class="ka-toc__link" href="#sec-readiness">4.5 生產就緒檢核表</a></li>
+          <li><a class="ka-toc__link" href="#sec-trilogy">4.6 雲端基礎設施三部曲</a></li>
         </ul>
       </aside>
 
@@ -67,7 +67,7 @@
              ================================================================ -->
         <section id="sec-multi-env" aria-labelledby="heading-multi-env">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">01 / Multi-Environment Architecture</span>
+            <span class="ka-eyebrow">4.1 / Multi-Environment Architecture</span>
             <h2 id="heading-multi-env">多環境隔離策略：如何確保 <code>dev</code> 測試不會誤傷 <code>prod</code>？</h2>
             <p>
               在 GCP 實務中，最高隔離標準是讓每個環境擁有獨立的 <strong>GCP Project</strong> 與獨立的 <strong>State 檔案</strong>。點擊切換三種常見架構模式，比較目錄結構、權限邊界與適用規模。
@@ -129,7 +129,7 @@
              ================================================================ -->
         <section id="sec-cicd" aria-labelledby="heading-cicd">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">02 / GitOps CI/CD Pipeline (GitHub Actions + WIF)</span>
+            <span class="ka-eyebrow">4.2 / GitOps CI/CD Pipeline (GitHub Actions + WIF)</span>
             <h2 id="heading-cicd">生產級 GCP CI/CD 管線：PR Plan 審查 ＋ <code>main</code> 分支受保護 Apply</h2>
             <p>
               在團隊協作中，工程師本機對正式環境（<code>prod</code>）應只有唯讀權限，所有寫入都只能由受保護的 <code>main</code> 分支透過 CI/CD 執行。點擊下方 <strong>3 組真實演練劇本</strong> 並播放動畫。
@@ -188,7 +188,7 @@
              ================================================================ -->
         <section id="sec-wif" aria-labelledby="heading-wif">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">03 / Keyless Auth: Workload Identity Federation</span>
+            <span class="ka-eyebrow">4.3 / Keyless Auth: Workload Identity Federation</span>
             <h2 id="heading-wif">拔掉 JSON 靜態金鑰：GCP Workload Identity Federation（WIF）＋ 雙 SA 分權</h2>
             <p>
               把 Service Account 私鑰（<code>sa-key.json</code>）存進 GitHub Secret 是極大的資安風險——一旦外洩在手動撤銷前皆長期有效。現代 GCP 標配採用 <strong>OIDC → WIF 短效權杖</strong>，並拆分成「PR 唯讀 Plan SA」與「<code>main</code> 分支專屬 Apply SA」。
@@ -304,7 +304,7 @@
              ================================================================ -->
         <section id="sec-blast-radius" aria-labelledby="heading-blast-radius">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">04 / Blast Radius &amp; State Layering</span>
+            <span class="ka-eyebrow">4.4 / Blast Radius &amp; State Layering</span>
             <h2 id="heading-blast-radius">切分爆炸半徑（Blast Radius）：為什麼不能把全公司寫進同一個 State？</h2>
             <p>
               若把底層 VPC、資料庫與日常微服務全部塞在一個 State 裡，每次改一個小 Cloud Run 環境變數就要 Refresh 上千個資源，一旦出錯或卡鎖全公司都停擺。實務上會依照<strong>異動頻率與擁有團隊</strong>切分成三層獨立 State：
@@ -353,7 +353,7 @@
              ================================================================ -->
         <section id="sec-readiness" aria-labelledby="heading-readiness">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">05 / Production Readiness Checklist</span>
+            <span class="ka-eyebrow">4.5 / Production Readiness Checklist</span>
             <h2 id="heading-readiness">GCP Terraform 上線前 8 項生產就緒檢核表</h2>
             <p>
               點擊勾選你目前的專案已經落實的項目，即時評估團隊目前的基礎設施治理成熟度與殘餘高風險缺口。
@@ -396,7 +396,7 @@
              ================================================================ -->
         <section id="sec-trilogy" aria-labelledby="heading-trilogy">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">06 / Cloud-Native Trilogy Bridge</span>
+            <span class="ka-eyebrow">4.6 / Cloud-Native Trilogy Bridge</span>
             <h2 id="heading-trilogy">雲端基礎設施三部曲：下一步往 Containers 與 Kubernetes 前進</h2>
             <p>
               在現代 GCP 雲原生團隊裡，Terraform、Containers 與 Kubernetes 各自承擔明確的一棒，合起來構成完整的交付流程：

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HCL 語法、DAG 依賴圖與模組化設計 · Terraform Interactive Guide</title>
+  <title>第 3 章：HCL 語法、DAG 依賴圖與模組化設計 · Terraform Interactive Guide</title>
   <meta
     name="description"
     content="深入拆解 Terraform DAG 自動平行機制、count 索引位移災難 vs for_each 穩定鍵值實測、lifecycle 防護與可重複使用 GCP Module 設計。"
@@ -26,14 +26,14 @@
     <section class="ka-hero">
       <div class="ka-container">
         <div class="ka-meta-row">
-          <span class="ka-tag ka-tag--accent">第 3 課 · HCL 與模組化</span>
+          <span class="ka-tag ka-tag--accent">第 3 章 · HCL 與模組化</span>
           <span class="ka-tag">約 14 分鐘互動圖解</span>
           <span class="ka-tag ka-tag--info">DAG · for_each · Modules</span>
         </div>
         <h1>HCL 語法、DAG 依賴圖與模組化設計</h1>
         <div class="ka-hero__subtitle">隱式依賴自動平行、count vs for_each 陷阱實測與 GCP 模組邊界設計</div>
         <p class="ka-lead">
-          把所有資源塞進單一 <code>main.tf</code> 一開始很快，但當專案長大到數十個 GCP Subnet、GCE 與 Cloud SQL 時，錯誤的迴圈寫法（例如用 <code>count</code> 管清單）或過度循序化的 <code>depends_on</code> 會讓線上資源無辜重建。這一課用 3 組實測實驗徹底掌握 HCL 架構力。
+          把所有資源塞進單一 <code>main.tf</code> 一開始很快，但當專案長大到數十個 GCP Subnet、GCE 與 Cloud SQL 時，錯誤的迴圈寫法（例如用 <code>count</code> 管清單）或過度循序化的 <code>depends_on</code> 會讓線上資源無辜重建。這一章用 3 組實測實驗徹底掌握 HCL 架構力。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
@@ -52,12 +52,12 @@
       <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
         <div class="ka-toc__title">章節目錄</div>
         <ul class="ka-toc__list">
-          <li><a class="ka-toc__link is-active" href="#sec-hcl-blocks">01 HCL 核心積木</a></li>
-          <li><a class="ka-toc__link" href="#sec-dag">02 DAG 依賴圖與平行</a></li>
-          <li><a class="ka-toc__link" href="#sec-count-foreach">03 count vs for_each</a></li>
-          <li><a class="ka-toc__link" href="#sec-lifecycle">04 lifecycle 防護與條件</a></li>
-          <li><a class="ka-toc__link" href="#sec-modules">05 Module 模組資料流</a></li>
-          <li><a class="ka-toc__link" href="#sec-module-code">06 GCP VPC Module 範例</a></li>
+          <li><a class="ka-toc__link is-active" href="#sec-hcl-blocks">3.1 HCL 核心積木</a></li>
+          <li><a class="ka-toc__link" href="#sec-dag">3.2 DAG 依賴圖與平行</a></li>
+          <li><a class="ka-toc__link" href="#sec-count-foreach">3.3 count vs for_each</a></li>
+          <li><a class="ka-toc__link" href="#sec-lifecycle">3.4 lifecycle 防護與條件</a></li>
+          <li><a class="ka-toc__link" href="#sec-modules">3.5 Module 模組資料流</a></li>
+          <li><a class="ka-toc__link" href="#sec-module-code">3.6 GCP VPC Module 範例</a></li>
         </ul>
       </aside>
 
@@ -67,7 +67,7 @@
              ================================================================ -->
         <section id="sec-hcl-blocks" aria-labelledby="heading-hcl-blocks">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">01 / HCL Core Primitives</span>
+            <span class="ka-eyebrow">3.1 / HCL Core Primitives</span>
             <h2 id="heading-hcl-blocks">HCL 五大核心積木：寫資源、查現況與定介面</h2>
             <p>
               HCL 的設計就像函式設計：<code>variable</code> 是輸入參數、<code>locals</code> 是內部計算常數、<code>data</code> 是對外部唯讀查詢、<code>resource</code> 是要管理的雲端實體，而 <code>output</code> 則是回傳值。
@@ -143,7 +143,7 @@
              ================================================================ -->
         <section id="sec-dag" aria-labelledby="heading-dag">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">02 / Resource Graph (DAG) &amp; Parallelism</span>
+            <span class="ka-eyebrow">3.2 / Resource Graph (DAG) &amp; Parallelism</span>
             <h2 id="heading-dag">Resource Graph（DAG）：隱式依賴如何自動全速平行？</h2>
             <p>
               寫 Terraform 時不需要自己排誰先誰後：只要在 Subnet 裡引用 <code>google_compute_network.vpc.id</code>，Core 就會自動建出一張<strong>有向無環圖（DAG）</strong>。切換下方模式，對比「隱式屬性引用」與「濫用 <code>depends_on</code>」的執行速度與風險差異。
@@ -199,7 +199,7 @@
              ================================================================ -->
         <section id="sec-count-foreach" aria-labelledby="heading-count-foreach">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">03 / Loops Pitfall: count vs for_each</span>
+            <span class="ka-eyebrow">3.3 / Loops Pitfall: count vs for_each</span>
             <h2 id="heading-count-foreach">經典陷阱：為什麼管清單千萬別用 <code>count</code>，而要選 <code>for_each</code>？</h2>
             <p>
               <code>count</code> 用的是陣列索引（<code>[0], [1], [2]</code>），而 <code>for_each</code> 用的是 Map 語意化鍵值（<code>["subnet-web"]</code>）。試著在下方清單<strong>把中間的 <code>subnet-api</code> 刪掉</strong>，親眼看兩者在 <code>terraform plan</code> 產生的天壤之別！
@@ -256,7 +256,7 @@
              ================================================================ -->
         <section id="sec-lifecycle" aria-labelledby="heading-lifecycle">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">04 / Lifecycle Controls &amp; Validations</span>
+            <span class="ka-eyebrow">3.4 / Lifecycle Controls &amp; Validations</span>
             <h2 id="heading-lifecycle"><code>lifecycle</code> 元參數：替關鍵資源加上安全氣囊</h2>
             <p>
               除了預設的 CRUD 收斂行為，Terraform 提供四類常用 <code>lifecycle</code> 規則來防止資料庫被刪、零停機替換，或讓出部分欄位給 GCP Autoscaler 動態調整。
@@ -311,7 +311,7 @@
              ================================================================ -->
         <section id="sec-modules" aria-labelledby="heading-modules">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">05 / Module Encapsulation &amp; Contracts</span>
+            <span class="ka-eyebrow">3.5 / Module Encapsulation &amp; Contracts</span>
             <h2 id="heading-modules">Module 模組化：Root ↔ Child 資料流與封裝邊界</h2>
             <p>
               Module 就是 Terraform 的函式：把一組固定搭配的資源（例如 VPC ＋ Subnets ＋ Cloud NAT）打包成可重複呼叫的元件，並只暴露乾淨的 <code>variables</code> 與 <code>outputs</code>。點擊下方 4 個步驟追蹤資料流。
@@ -393,7 +393,7 @@
              ================================================================ -->
         <section id="sec-module-code" aria-labelledby="heading-module-code">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">06 / Production GCP VPC Module Example</span>
+            <span class="ka-eyebrow">3.6 / Production GCP VPC Module Example</span>
             <h2 id="heading-module-code">實戰完整範本：可直接複製使用的 GCP VPC Module</h2>
             <p>
               結合 <code>variable validation</code>、<code>for_each</code> Subnets 對應與清晰的 <code>outputs</code>，建置企業標準網路元件。

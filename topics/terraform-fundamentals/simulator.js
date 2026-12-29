@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lesson 01: Terraform Fundamentals — Interactive Simulators
+   Chapter 1: Terraform Fundamentals — Interactive Simulators
    1. Declarative (HCL) vs. Imperative (gcloud CLI) Side-by-Side Lab
    2. 5-Layer Architecture Stack Inspector
    3. Core Workflow HiDPI Canvas Playback (Write -> init -> plan -> apply -> destroy)
@@ -209,7 +209,7 @@
       desc: 'Terraform 唯一知道「HCL 裡的 google_compute_network.app_vpc 對應到 GCP 上哪一條實際資源路徑（self_link）」的帳本。缺少這份對應表，Terraform 就無法判斷要原地修改還是新建資源，也無法得知哪些過時資源需要刪除。',
       proto: 'JSON 格式（團隊必存 GCS Remote Backend）',
       artifact: 'terraform.tfstate / GCS default.tflock',
-      chips: ['絕對不可放進 Git（含明文敏感資料）', '團隊需用 GCS Backend 原生鎖定', '第 2 課深入拆解']
+      chips: ['絕對不可放進 Git（含明文敏感資料）', '團隊需用 GCS Backend 原生鎖定', '第 2 章深入拆解']
     },
     gcp: {
       title: '5. GCP Cloud APIs（雲端基礎設施實況）',
@@ -787,7 +787,7 @@
       explain:
         '當某個 resource 區塊從 HCL 被移除或註解掉時，Terraform 會計劃向 GCP 刪除該實體並從 State 移除該條目。',
       advice:
-        '若只是「不想讓 Terraform 繼續管它，但想保留 GCP 雲端實體」，千萬別直接刪程式碼，請用第 2 課教的 removed { lifecycle { destroy = false } } 區塊！',
+        '若只是「不想讓 Terraform 繼續管它，但想保留 GCP 雲端實體」，千萬別直接刪程式碼，請用第 2 章教的 removed { lifecycle { destroy = false } } 區塊！',
       lines: [
         { cls: 'tf-diff-del', text: '  # google_compute_firewall.legacy_ssh will be destroyed' },
         { cls: 'tf-diff-del', text: '  - resource "google_compute_firewall" "legacy_ssh" {' },

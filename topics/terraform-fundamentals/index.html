@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Terraform 核心原理與全景入門 · Terraform Interactive Guide</title>
+  <title>第 1 章：Terraform 核心原理與全景入門 · Terraform Interactive Guide</title>
   <meta
     name="description"
     content="從 ClickOps 痛點出發，透過宣告式 vs 命令式模擬、Core 與 Google Provider 5 層核心架構、Init/Plan/Apply 動畫與 Plan Diff 診斷，建立 Terraform 核心心智模型。"
@@ -26,14 +26,14 @@
     <section class="ka-hero">
       <div class="ka-container">
         <div class="ka-meta-row">
-          <span class="ka-tag ka-tag--accent">第 1 課 · 核心原理</span>
+          <span class="ka-tag ka-tag--accent">第 1 章 · 核心原理</span>
           <span class="ka-tag">約 12 分鐘互動圖解</span>
           <span class="ka-tag ka-tag--info">GCP · hashicorp/google ~&gt; 6.0</span>
         </div>
         <h1>Terraform 核心原理與全景入門</h1>
         <div class="ka-hero__subtitle">宣告式 IaC、Core × Google Provider 架構與 Init / Plan / Apply 收斂循環</div>
         <p class="ka-lead">
-          當團隊靠人工在 GCP Console 點擊滑鼠（ClickOps）建立 VPC、Firewall 與 GCE 主機時，開發環境與正式環境很快就會出現無法追查的差異。這一課透過 4 組互動實驗，帶你從底層看懂 Terraform 如何把基礎設施變成可版控、可預覽、可重複驗證的程式碼。
+          當團隊靠人工在 GCP Console 點擊滑鼠（ClickOps）建立 VPC、Firewall 與 GCE 主機時，開發環境與正式環境很快就會出現無法追查的差異。這一章透過 4 組互動實驗，帶你從底層看懂 Terraform 如何把基礎設施變成可版控、可預覽、可重複驗證的程式碼。
         </p>
 
         <div class="ka-formula" style="margin-top:1.25rem;">
@@ -52,12 +52,12 @@
       <aside class="ka-toc" data-ka-toc aria-label="章節目錄">
         <div class="ka-toc__title">章節目錄</div>
         <ul class="ka-toc__list">
-          <li><a class="ka-toc__link is-active" href="#sec-why">01 為什麼需要 IaC</a></li>
-          <li><a class="ka-toc__link" href="#sec-arch">02 5 層核心架構</a></li>
-          <li><a class="ka-toc__link" href="#sec-workflow">03 核心工作流動畫</a></li>
-          <li><a class="ka-toc__link" href="#sec-plan-diff">04 Plan 符號診斷</a></li>
-          <li><a class="ka-toc__link" href="#sec-first-gcp">05 第一份 GCP 設定</a></li>
-          <li><a class="ka-toc__link" href="#sec-pitfalls">06 初學常見誤區</a></li>
+          <li><a class="ka-toc__link is-active" href="#sec-why">1.1 為什麼需要 IaC</a></li>
+          <li><a class="ka-toc__link" href="#sec-arch">1.2 5 層核心架構</a></li>
+          <li><a class="ka-toc__link" href="#sec-workflow">1.3 核心工作流動畫</a></li>
+          <li><a class="ka-toc__link" href="#sec-plan-diff">1.4 Plan 符號診斷</a></li>
+          <li><a class="ka-toc__link" href="#sec-first-gcp">1.5 第一份 GCP 設定</a></li>
+          <li><a class="ka-toc__link" href="#sec-pitfalls">1.6 初學常見誤區</a></li>
         </ul>
       </aside>
 
@@ -67,7 +67,7 @@
              ================================================================ -->
         <section id="sec-why" aria-labelledby="heading-why">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">01 / Why Infrastructure as Code</span>
+            <span class="ka-eyebrow">1.1 / Why Infrastructure as Code</span>
             <h2 id="heading-why">告別 ClickOps：宣告式（Declarative）vs 命令式（Imperative）</h2>
             <p>
               寫一串 <code>gcloud</code> Bash 腳本也算自動化，為什麼工程團隊仍要導入 Terraform？關鍵差別在於<strong>「告訴系統每一步怎麼做」</strong>與<strong>「宣告最後應該長什麼樣子，由引擎自動算 Diff」</strong>。
@@ -151,7 +151,7 @@
              ================================================================ -->
         <section id="sec-arch" aria-labelledby="heading-arch">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">02 / Architecture &amp; Providers</span>
+            <span class="ka-eyebrow">1.2 / Architecture &amp; Providers</span>
             <h2 id="heading-arch">Terraform 5 層核心架構：Core 如何驅動 GCP API？</h2>
             <p>
               Terraform 本身（<code>terraform</code> 二進位執行檔）其實不認識任何雲端資源。所有 GCP、Kubernetes 或 Cloudflare 的資源邏輯，都封裝在可獨立版本更新的 <strong>Provider Plugin</strong> 裡。點擊左側任一層查看詳細職責。
@@ -243,7 +243,7 @@
              ================================================================ -->
         <section id="sec-workflow" aria-labelledby="heading-workflow">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">03 / Core Workflow Playback</span>
+            <span class="ka-eyebrow">1.3 / Core Workflow Playback</span>
             <h2 id="heading-workflow">核心工作流動畫：Init → Plan → Apply → Destroy</h2>
             <p>
               使用 Terraform 的黃金節奏永遠是「先看計畫再動手」。按下播放或單步切換，觀察 HCL 程式碼、Plugin 鎖版檔、State 帳本與 GCP 雲端資源在 5 個階段如何連動。
@@ -287,7 +287,7 @@
              ================================================================ -->
         <section id="sec-plan-diff" aria-labelledby="heading-plan-diff">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">04 / Reading Terraform Plan</span>
+            <span class="ka-eyebrow">1.4 / Reading Terraform Plan</span>
             <h2 id="heading-plan-diff">看懂 Plan 變更符號（<code>+</code> / <code>~</code> / <code>-/+</code> / <code>-</code>）</h2>
             <p>
               上線前審查 Pull Request 最重要的動作，就是確認 Plan 輸出究竟是「無痛原地更新」還是會造成停機與資料遺失的「先砍再建（<code>-/+</code>）」。點擊下方 5 種真實 GCP 異動親自診斷。
@@ -377,7 +377,7 @@
              ================================================================ -->
         <section id="sec-first-gcp" aria-labelledby="heading-first-gcp">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">05 / First GCP Configuration</span>
+            <span class="ka-eyebrow">1.5 / First GCP Configuration</span>
             <h2 id="heading-first-gcp">第一份可執行的 GCP 基礎設施設定檔</h2>
             <p>
               在一個乾淨資料夾放入以下三個檔案（<code>versions.tf</code>、<code>main.tf</code>、<code>outputs.tf</code>），就能用 Terraform <code>&gt;= 1.9</code> 與 <code>hashicorp/google ~&gt; 6.0</code> 在 GCP 建立獨立 VPC、Subnet 與安全設定完善的 GCS Bucket。
@@ -484,7 +484,7 @@
              ================================================================ -->
         <section id="sec-pitfalls" aria-labelledby="heading-pitfalls">
           <div class="ka-section-head">
-            <span class="ka-eyebrow">06 / Practical Misconceptions</span>
+            <span class="ka-eyebrow">1.6 / Practical Misconceptions</span>
             <h2 id="heading-pitfalls">初學常見四大誤區檢核</h2>
             <p>點擊展開，釐清 Terraform 與組態管理工具、版本鎖檔、資料備份與授權分支的邊界。</p>
           </div>

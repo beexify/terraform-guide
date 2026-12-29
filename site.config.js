@@ -6,11 +6,12 @@
   var catalog = window.TERRAFORM_CATALOG;
   var liveTopics = catalog && typeof catalog.getLiveTopics === 'function' ? catalog.getLiveTopics() : [];
   var pages = [{ id: 'home', title: '知識總覽', shortTitle: '總覽', path: 'index.html' }].concat(
-    liveTopics.map(function (t) {
+    liveTopics.map(function (t, idx) {
+      var ch = idx + 1;
       return {
         id: t.slug,
-        title: t.title,
-        shortTitle: t.shortTitle || t.title,
+        title: '第 ' + ch + ' 章：' + t.title,
+        shortTitle: ch + '. ' + (t.shortTitle || t.title),
         path: t.path
       };
     })

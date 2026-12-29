@@ -30,7 +30,7 @@
           以 <strong>GCP（VPC / GCE / GCS / GKE / Cloud SQL / WIF）</strong> 為主軸，透過第一性原理圖解、State 漂移沙盒與 CI/CD 故障劇本動畫，從 <code>HCL</code> 宣告式藍圖、<code>GCS Remote Backend</code> 鎖定、<code>DAG</code> 依賴圖到零靜態金鑰的生產級交付流程一次掌握。
         </p>
         <div class="ka-hero__actions">
-          <a class="ka-btn ka-btn--primary" href="./topics/terraform-fundamentals/index.html">從第 1 課開始 →</a>
+          <a class="ka-btn ka-btn--primary" href="./topics/terraform-fundamentals/index.html">從第 1 章開始 →</a>
           <a class="ka-btn" href="#roadmap-section">查看擴充路線圖</a>
         </div>
       </div>
@@ -39,8 +39,8 @@
     <section class="ka-container ka-catalog-section" id="catalog-section" aria-labelledby="catalog-heading">
       <div class="ka-section-head">
         <span class="ka-eyebrow">Interactive Knowledge Catalog</span>
-        <h2 id="catalog-heading">已上線互動課程（4 課完整實戰）</h2>
-        <p>由 <code>data/topics.js</code> 統一驅動分類篩選與全站導覽；每課皆以 GCP <code>hashicorp/google ~> 6.0</code> 為範例並搭配瀏覽器端互動實驗。</p>
+        <h2 id="catalog-heading">已上線互動章節（4 章完整實戰）</h2>
+        <p>由 <code>data/topics.js</code> 統一驅動分類篩選與全站導覽；每章皆以 GCP <code>hashicorp/google ~> 6.0</code> 為範例並搭配瀏覽器端互動實驗。</p>
       </div>
 
       <div class="ka-filter-bar">
@@ -306,7 +306,8 @@
           }
         } else {
           liveGrid.innerHTML = liveFiltered
-            .map(function (t, idx) {
+            .map(function (t) {
+              var ch = liveAll.indexOf(t) + 1;
               var highlightsHtml = (t.highlights || [])
                 .map(function (item) {
                   return '<li>' + esc(item) + '</li>';
@@ -323,11 +324,11 @@
                 '<article class="ka-card ka-card--interactive ka-topic-card" data-topic="' + esc(t.slug) + '">' +
                   '<div>' +
                     '<div class="ka-topic-card__badges">' +
-                      '<span class="ka-tag ka-tag--accent">' + esc(t.categoryLabel) + '</span>' +
+                      '<span class="ka-tag ka-tag--accent">第 ' + ch + ' 章 · ' + esc(t.categoryLabel) + '</span>' +
                       '<span class="ka-tag ka-tag--ok">已上線</span>' +
                       '<span class="ka-tag">' + esc(t.readTime) + '</span>' +
                     '</div>' +
-                    '<h3 class="ka-topic-card__title">' + esc(t.shortTitle ? t.shortTitle.slice(0, 2) + ' · ' + t.title : t.title) + '</h3>' +
+                    '<h3 class="ka-topic-card__title">' + ch + '. ' + esc(t.title) + '</h3>' +
                     '<div class="ka-topic-card__subtitle">' + esc(t.zhTitle) + '</div>' +
                     '<p class="ka-topic-card__summary">' + esc(t.summary) + '</p>' +
                     '<ul class="ka-topic-card__highlights">' + highlightsHtml + '</ul>' +
@@ -340,7 +341,7 @@
                   '<div class="ka-topic-card__preview">' +
                     buildBlueprintPreview(t.previewKind) +
                     '<div class="ka-topic-card__caption">' +
-                      '<span>LESSON #' + String(t.order ? t.order / 10 : idx + 1).padStart(2, '0') + ' · GCP 互動實驗</span>' +
+                      '<span>第 ' + ch + ' 章 · GCP 互動實驗</span>' +
                       '<span>更新：' + esc(t.updatedAt) + '</span>' +
                     '</div>' +
                   '</div>' +
@@ -371,7 +372,7 @@
                       '<span class="ka-tag ka-tag--accent">' + esc(t.categoryLabel) + '</span>' +
                       '<span class="ka-tag">規劃中</span>' +
                     '</div>' +
-                    '<div class="ka-roadmap-card__order" style="margin-top:0.65rem;">NEXT TOPIC · #' + esc(String(t.order / 10).padStart(2, '0')) + '</div>' +
+                    '<div class="ka-roadmap-card__order" style="margin-top:0.65rem;">NEXT CHAPTER · 第 ' + esc(String(Math.round(t.order / 10))) + ' 章</div>' +
                     '<h3 class="ka-roadmap-card__title" style="margin-top:0.2rem;">' + esc(t.title) + '</h3>' +
                     '<p class="ka-roadmap-card__sub" style="margin-top:0.3rem;">' + esc(t.zhTitle) + '</p>' +
                     '<p class="ka-roadmap-card__desc" style="margin-top:0.5rem;">' + esc(t.summary) + '</p>' +

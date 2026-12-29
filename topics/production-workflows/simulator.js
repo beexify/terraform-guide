@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lesson 04: Production GCP Workflows — Interactive Simulators
+   Chapter 4: Production GCP Workflows — Interactive Simulators
    1. Multi-Environment Strategy & Blast Radius Selector
    2. Production GCP CI/CD Pipeline Animation (3 Scenarios, HiDPI Canvas)
    3. Blast Radius State Layering Inspector

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lesson 03: HCL, DAG & Modules — Interactive Simulators
+   Chapter 3: HCL, DAG & Modules — Interactive Simulators
    1. GCP DAG Parallelism Playback (Implicit vs Overused depends_on)
    2. count Index Shift Disaster vs for_each Stability Sandbox
    3. Root <-> Child Module Data Flow Inspector

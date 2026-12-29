@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lesson 02: State & Remote Backends — Interactive Simulators
+   Chapter 2: State & Remote Backends — Interactive Simulators
    1. 3-Way Reconciliation & Drift Sandbox (Config x State x GCP Reality)
    2. Concurrency & GCS .tflock Animation (HiDPI Canvas + PlaybackController)
    3. Modern State Surgery Decision Tool (import / moved / removed / unlock)
