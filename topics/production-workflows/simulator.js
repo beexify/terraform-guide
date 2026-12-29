@@ -671,7 +671,7 @@
     {
       id: 'drift-check',
       title: '8. 設定排程定時執行唯讀 Plan 偵測 Config Drift',
-      desc: '每週或每日由 CI 跑一次唯讀 Refresh Plan，及早發現是否有人進 GCP Console 手動改過設定。',
+      desc: '每週或每日由 CI 跑一次唯讀 terraform plan -refresh-only（搭配 -detailed-exitcode），完整掃出是否有人進 GCP Console 手動改過設定，避免一般 plan 隱藏無關漂移。',
       risk: '中風險',
       defaultChecked: false
     }

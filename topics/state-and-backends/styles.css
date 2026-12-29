@@ -46,6 +46,7 @@
 
 .tf-world-card__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
@@ -113,6 +114,36 @@
 
 .tf-kv-row--ok .tf-kv-row__v {
   color: var(--ka-ok);
+}
+
+.tf-kv-row--info {
+  border-color: var(--ka-info-border);
+  background-color: var(--ka-info-soft);
+}
+
+.tf-kv-row--info .tf-kv-row__v {
+  color: var(--ka-info);
+}
+
+.tf-kv-row--accent {
+  border-color: var(--ka-accent-border);
+  background-color: var(--ka-accent-soft);
+}
+
+.tf-kv-row--accent .tf-kv-row__v {
+  color: var(--ka-accent);
+}
+
+.tf-cmd-code {
+  white-space: nowrap;
+}
+
+.tf-drift-list {
+  margin: 0.45rem 0 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .tf-sandbox-actions {

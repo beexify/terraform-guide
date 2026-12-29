@@ -28,6 +28,7 @@
     var scenarioWrap = document.getElementById('tf-drift-scenarios');
     var movedToggle = document.getElementById('tf-moved-toggle');
     var btnPlan = document.getElementById('tf-btn-run-plan');
+    var btnRefreshApply = document.getElementById('tf-btn-run-refresh-apply');
     var btnReset = document.getElementById('tf-btn-reset-drift');
 
     var cardHcl = document.getElementById('tf-card-hcl');
@@ -39,6 +40,7 @@
     var kvHcl = document.getElementById('tf-kv-hcl');
     var kvState = document.getElementById('tf-kv-state');
     var kvGcp = document.getElementById('tf-kv-gcp');
+    var terminalCmd = document.getElementById('tf-drift-terminal-cmd');
     var planStatus = document.getElementById('tf-drift-plan-status');
     var planOut = document.getElementById('tf-drift-plan-output');
     var callout = document.getElementById('tf-drift-callout');
@@ -49,7 +51,8 @@
     var state = {
       scenario: 'clean',
       hasMoved: false,
-      planned: false,
+      actionMode: 'idle', // 'idle' | 'plan' | 'refresh-apply'
+      tfstateVersion: 'v1', // 'v1' | 'v2'
       hcl: Object.assign({}, BASELINE.hcl),
       tfstate: Object.assign({}, BASELINE.state),
       gcp: Object.assign({}, BASELINE.gcp)
@@ -64,7 +67,8 @@
 
     function applyScenario(name) {
       state.scenario = name;
-      state.planned = false;
+      state.actionMode = 'idle';
+      state.tfstateVersion = 'v1';
       state.hcl = Object.assign({}, BASELINE.hcl);
       state.tfstate = Object.assign({}, BASELINE.state);
       state.gcp = Object.assign({}, BASELINE.gcp);
@@ -91,18 +95,63 @@
     function render() {
       var hclChanged = state.hcl.machine !== BASELINE.hcl.machine || state.hcl.addr !== BASELINE.hcl.addr;
       var gcpDrift = !state.gcp.exists || state.gcp.ports !== BASELINE.gcp.ports;
-      var stateRefreshedDrift = state.planned && (state.tfstate.ports !== BASELINE.state.ports || !state.tfstate.exists);
-      var stateMovedOk = state.planned && state.tfstate.addr !== BASELINE.state.addr;
+      var isPlan = state.actionMode === 'plan';
+      var isRefreshApply = state.actionMode === 'refresh-apply';
 
       cardHcl.className = 'tf-world-card' + (hclChanged ? ' is-changed' : '');
-      cardState.className = 'tf-world-card' + (stateRefreshedDrift ? (!state.tfstate.exists ? ' is-danger' : ' is-changed') : stateMovedOk ? ' is-ok' : '');
       cardGcp.className = 'tf-world-card' + (!state.gcp.exists ? ' is-danger' : gcpDrift ? ' is-changed' : ' is-ok');
+
+      var stateCardTone = '';
+      var stateBadgeText = '磁碟 / GCS 帳本（v1）';
+      var stateBadgeTone = 'ka-tag--info';
+      var stateExtraRow = '';
+
+      if (isPlan) {
+        if (state.scenario === 'console-drift') {
+          stateCardTone = ' is-changed';
+          stateBadgeText = '檔案未改（記憶體偵測漂移）';
+          stateBadgeTone = 'ka-tag--warn';
+          stateExtraRow = kvRow('in_memory_refresh', '["443", "22"]（未寫檔）', 'warn');
+        } else if (state.scenario === 'outband-del') {
+          stateCardTone = ' is-danger';
+          stateBadgeText = '檔案未改（記憶體標記消失）';
+          stateBadgeTone = 'ka-tag--danger';
+          stateExtraRow = kvRow('in_memory_refresh', 'GCP 404（未寫檔）', 'danger');
+        } else if (state.scenario === 'rename' && state.hasMoved) {
+          stateCardTone = ' is-ok';
+          stateBadgeText = '檔案未改（Plan 預覽搬遷）';
+          stateBadgeTone = 'ka-tag--accent';
+          stateExtraRow = kvRow('planned_move', '→ api_v2（待 apply 改寫）', 'accent');
+        } else {
+          stateBadgeText = '檔案未改（v1 唯讀）';
+          stateBadgeTone = 'ka-tag--info';
+          stateExtraRow = kvRow('tfstate_file', '未寫入（plan 為唯讀）', 'info');
+        }
+      } else if (isRefreshApply) {
+        if (state.scenario === 'console-drift') {
+          stateCardTone = ' is-ok';
+          stateBadgeText = '已寫入新帳本（v2）';
+          stateBadgeTone = 'ka-tag--ok';
+          stateExtraRow = kvRow('tfstate_file', '已寫入 v2（GCP 零異動）', 'ok');
+        } else if (state.scenario === 'outband-del') {
+          stateCardTone = ' is-danger';
+          stateBadgeText = '已寫入新帳本（v2）';
+          stateBadgeTone = 'ka-tag--danger';
+          stateExtraRow = kvRow('tfstate_file', '已寫入 v2（帳本已移除）', 'danger');
+        } else {
+          stateBadgeText = '無外部漂移（維持 v1）';
+          stateBadgeTone = 'ka-tag--info';
+          stateExtraRow = kvRow('tfstate_file', '無需改寫（維持 v1）', 'info');
+        }
+      }
+
+      cardState.className = 'tf-world-card' + stateCardTone;
 
       badgeHcl.textContent = hclChanged ? '已修改藍圖' : '期望藍圖';
       badgeHcl.className = 'ka-tag ' + (hclChanged ? 'ka-tag--warn' : 'ka-tag--accent');
 
-      badgeState.textContent = state.planned ? '已 Refresh（記憶體）' : '上次紀錄（v1）';
-      badgeState.className = 'ka-tag ' + (state.planned ? 'ka-tag--accent' : 'ka-tag--info');
+      badgeState.textContent = stateBadgeText;
+      badgeState.className = 'ka-tag ' + stateBadgeTone;
 
       badgeGcp.textContent = !state.gcp.exists ? '雲端資源遺失' : gcpDrift ? '發生 Drift 漂移' : '健康運作';
       badgeGcp.className = 'ka-tag ' + (!state.gcp.exists ? 'ka-tag--danger' : gcpDrift ? 'ka-tag--warn' : 'ka-tag--ok');
@@ -114,10 +163,11 @@
         kvRow('moved_block', state.hasMoved ? 'web → api_v2' : '無', state.hasMoved ? 'ok' : '');
 
       kvState.innerHTML =
-        kvRow('address', state.tfstate.exists ? state.tfstate.addr : '(removed on refresh)', !state.tfstate.exists ? 'danger' : stateMovedOk ? 'ok' : '') +
+        kvRow('address', state.tfstate.exists ? state.tfstate.addr : '(removed in v2)', !state.tfstate.exists ? 'danger' : '') +
         kvRow('gcp_id', state.tfstate.exists ? state.tfstate.id : 'null', !state.tfstate.exists ? 'danger' : '') +
         kvRow('machine_type', state.tfstate.exists ? state.tfstate.machine : 'null', '') +
-        kvRow('fw_ports', state.tfstate.exists ? state.tfstate.ports : 'null', state.tfstate.ports !== BASELINE.state.ports ? 'warn' : '');
+        kvRow('fw_ports', state.tfstate.exists ? state.tfstate.ports : 'null', state.tfstate.ports !== BASELINE.state.ports ? 'warn' : '') +
+        stateExtraRow;
 
       kvGcp.innerHTML =
         kvRow('instance', state.gcp.name, !state.gcp.exists ? 'danger' : '') +
@@ -125,89 +175,154 @@
         kvRow('fw_ports', state.gcp.ports, state.gcp.ports !== BASELINE.gcp.ports ? 'warn' : '') +
         kvRow('status', state.gcp.exists ? 'RUNNING' : 'NOT_FOUND', !state.gcp.exists ? 'danger' : 'ok');
 
-      if (!state.planned) {
-        planStatus.textContent = '待執行：請點上方「▶ 執行 Refresh & Plan」';
+      if (terminalCmd) {
+        terminalCmd.textContent = isRefreshApply
+          ? '$ terraform apply -refresh-only 模擬輸出'
+          : '$ terraform plan 模擬輸出';
+      }
+
+      if (state.actionMode === 'idle') {
+        planStatus.textContent = '待執行：點上方按鈕比較 plan 與 apply -refresh-only';
         planOut.innerHTML =
-          '<span class="tf-diff-line tf-diff-muted"># 尚未執行 terraform plan。</span>' +
-          '<span class="tf-diff-line tf-diff-muted"># 注意：此時 State 仍停留在舊紀錄（v1），尚未向 GCP API 查證最新現況！</span>';
+          '<span class="tf-diff-line tf-diff-muted"># 尚未執行任何指令。</span>' +
+          '<span class="tf-diff-line tf-diff-muted"># 注意：此時磁碟／GCS 上的 .tfstate 仍停留在 v1，尚未向 GCP API 查證最新現況！</span>';
         callout.className = 'ka-callout ka-callout--info';
-        calloutTitle.textContent = '事件已注入，等待 Refresh & Plan';
+        calloutTitle.textContent = '事件已注入，請比較兩種執行模式';
         calloutBody.textContent =
           state.scenario === 'clean'
-            ? '目前 Config、State 與 GCP 雲端實況完全一致，按下「執行 Refresh & Plan」驗證 No changes。'
-            : '你已經改變了其中一方的狀態。點擊「▶ 執行 Refresh & Plan」，觀察 Terraform 如何先透過 Refresh 向 GCP 同步最新狀態至記憶體中的 State 快照，再精準計算出差異！';
+            ? '目前 Config、State 與 GCP 雲端實況完全一致，可分別點擊「terraform plan（唯讀預覽）」與「apply -refresh-only（只更新 .tfstate）」驗證零異動行為。'
+            : '你已經改變了其中一方的狀態。先點「▶ terraform plan（唯讀預覽）」看它如何在不動帳本的情況下算出執行計畫，再點「↻ apply -refresh-only（只更新 .tfstate）」對比真正寫入帳本的差異！';
         return;
       }
 
-      // Build Plan output after Refresh
       var lines = [];
-      if (state.scenario === 'clean') {
-        planStatus.textContent = 'No changes. Infrastructure is up-to-date.';
-        lines = [
-          { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-          { cls: 'tf-diff-add', text: 'No changes. Your infrastructure matches the configuration.' }
-        ];
-        callout.className = 'ka-callout ka-callout--ok';
-        calloutTitle.textContent = '三方一致：零異動收斂';
-        calloutBody.textContent = 'Refresh 確認 GCP 實況與 State 相同，Config 也沒有新變更，Terraform 不會對 GCP 發出任何寫入請求。';
-      } else if (state.scenario === 'hcl-change') {
-        planStatus.textContent = 'Plan: 0 to add, 1 to change, 0 to destroy.';
-        lines = [
-          { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-          { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_instance" "web" {' },
-          { cls: 'tf-diff-chg', text: '      ~ machine_type = "e2-medium" -> "e2-standard-2"' },
-          { cls: 'tf-diff-muted', text: '    }' }
-        ];
-        callout.className = 'ka-callout ka-callout--info';
-        calloutTitle.textContent = '標準變更流程：Config 帶動雲端更新';
-        calloutBody.textContent = '這是最健康的日常開發節奏：我們只改了 HCL，Refresh 確認雲端與 State 吻合後，Plan 精準產出原地升級計畫（已設定 allow_stopping_for_update = true）。';
-      } else if (state.scenario === 'console-drift') {
-        planStatus.textContent = 'Note: Objects have changed outside of Terraform · Plan: 0 to add, 1 to change, 0 to destroy.';
-        lines = [
-          { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-          { cls: 'tf-diff-muted', text: 'google_compute_firewall.https: Refreshing state... [id=allow-https]' },
-          { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform（偵測到 Console 手改！）' },
-          { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_firewall" "https" {' },
-          { cls: 'tf-diff-chg', text: '      ~ allow { ports = ["443", "22"] -> ["443"] }  # 簡化示意；Terraform 將把偷偷開啟的 22 Port 關回藍圖規格' },
-          { cls: 'tf-diff-muted', text: '    }' }
-        ];
-        callout.className = 'ka-callout ka-callout--warn';
-        calloutTitle.textContent = '偵測到 Config Drift！Terraform 會把線上手改「拉回」藍圖規格';
-        calloutBody.textContent = 'Refresh 時發現 GCP 上多了人為開啟的 22 Port！若此時直接 apply，Terraform 會忠實把它收斂回 HCL 的 ["443"]；若這條變更確實需要保留，應先補回 HCL 再套用。';
-      } else if (state.scenario === 'outband-del') {
-        planStatus.textContent = 'Plan: 1 to add, 0 to change, 0 to destroy.';
-        lines = [
-          { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-          { cls: 'tf-diff-del', text: 'Note: Object has been deleted outside of Terraform（GCP 回報 404 Not Found）' },
-          { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "web" {' },
-          { cls: 'tf-diff-add', text: '      + name         = "web-01"' },
-          { cls: 'tf-diff-add', text: '      + machine_type = "e2-medium"' },
-          { cls: 'tf-diff-add', text: '    }' }
-        ];
-        callout.className = 'ka-callout ka-callout--danger';
-        calloutTitle.textContent = '雲端資源遭人誤刪：Refresh 移除帳本，Plan 自動補建';
-        calloutBody.textContent = 'Terraform 查到 GCP 上 vm-web-8412 已消失，於是先在本次 Plan 的記憶體狀態中將該紀錄標記為已移除（apply 後才會更新帳本），比對 HCL 仍宣告需要這台主機，因此 Plan 顯示 + 1 to add 幫你重建復原！';
-      } else if (state.scenario === 'rename') {
-        if (state.hasMoved) {
-          planStatus.textContent = 'Plan: 0 to add, 0 to change, 0 to destroy.（1 resource moved in State without downtime）';
-          lines = [
-            { cls: 'tf-diff-muted', text: 'google_compute_instance.api_v2: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-add', text: '  # google_compute_instance.web has moved to google_compute_instance.api_v2' },
-            { cls: 'tf-diff-add', text: 'Plan: 0 to add, 0 to change, 0 to destroy. Zero GCP API write calls! 線上 VM 零停機。' }
-          ];
-          callout.className = 'ka-callout ka-callout--ok';
-          calloutTitle.textContent = '加上 moved {} 成功化解重建！僅改帳本位址、GCP 零停機';
-          calloutBody.textContent = '有了 moved {} 區塊，Terraform 知道 api_v2 就是原本的 vm-web-8412，只更新 State 裡的邏輯名稱，完全不會砍掉或影響運作中的主機。';
-        } else {
-          planStatus.textContent = 'Plan: 1 to add, 0 to change, 1 to destroy.（危險！改名變成砍舊建新）';
+      if (isPlan) {
+        if (state.scenario === 'clean') {
+          planStatus.textContent = 'No changes. Infrastructure is up-to-date.';
           lines = [
             { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
-            { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "api_v2" { ... }' },
-            { cls: 'tf-diff-del', text: '  - resource "google_compute_instance" "web" { id = "vm-web-8412" -> null }' }
+            { cls: 'tf-diff-add', text: 'No changes. Your infrastructure matches the configuration.' }
+          ];
+          callout.className = 'ka-callout ka-callout--ok';
+          calloutTitle.textContent = '三方一致：零異動收斂';
+          calloutBody.textContent = 'Refresh 確認 GCP 實況與 State 相同，Config 也沒有新變更，Terraform 不會對 GCP 發出任何寫入請求，.tfstate 檔也維持 v1。';
+        } else if (state.scenario === 'hcl-change') {
+          planStatus.textContent = 'Plan: 0 to add, 1 to change, 0 to destroy.';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_instance" "web" {' },
+            { cls: 'tf-diff-chg', text: '      ~ machine_type = "e2-medium" -> "e2-standard-2"' },
+            { cls: 'tf-diff-muted', text: '    }' }
+          ];
+          callout.className = 'ka-callout ka-callout--info';
+          calloutTitle.textContent = '標準變更流程：Config 帶動雲端更新';
+          calloutBody.textContent = '我們只改了 HCL，Refresh 確認雲端與 State 吻合後，Plan 精準產出原地升級計畫（已設定 allow_stopping_for_update = true）。plan 本身對帳本唯讀，待執行 terraform apply 才會升級 VM 並寫入帳本。';
+        } else if (state.scenario === 'console-drift') {
+          planStatus.textContent = 'Note: Objects have changed outside of Terraform · Plan: 0 to add, 1 to change, 0 to destroy.';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-muted', text: 'google_compute_firewall.https: Refreshing state... [id=allow-https]' },
+            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform（偵測到 Console 手改！）' },
+            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_firewall" "https" {' },
+            { cls: 'tf-diff-chg', text: '      ~ allow { ports = ["443", "22"] -> ["443"] }  # 簡化示意；Terraform 將把偷偷開啟的 22 Port 關回藍圖規格' },
+            { cls: 'tf-diff-muted', text: '    }' }
+          ];
+          callout.className = 'ka-callout ka-callout--warn';
+          calloutTitle.textContent = '偵測到 Config Drift！Terraform 會把線上手改「拉回」藍圖規格';
+          calloutBody.textContent = 'Refresh 僅在記憶體偵測到 GCP 多了人為開啟的 22 Port（磁碟／GCS 上的 .tfstate 仍是 v1）。想還原時直接執行 terraform apply 會改回 ["443"]；若確定要保留 22 Port，必須同步修改 HCL 並執行 terraform apply -refresh-only 才會把帳本正式更新（點上方綠色按鈕實測）。';
+        } else if (state.scenario === 'outband-del') {
+          planStatus.textContent = 'Plan: 1 to add, 0 to change, 0 to destroy.';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-del', text: 'Note: Object has been deleted outside of Terraform（GCP 回報 404 Not Found）' },
+            { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "web" {' },
+            { cls: 'tf-diff-add', text: '      + name         = "web-01"' },
+            { cls: 'tf-diff-add', text: '      + machine_type = "e2-medium"' },
+            { cls: 'tf-diff-add', text: '    }' }
           ];
           callout.className = 'ka-callout ka-callout--danger';
-          calloutTitle.textContent = '重構陷阱！未寫 moved {} 導致 Terraform 以為「要刪舊機、建新機」';
-          calloutBody.textContent = '因為 Terraform 認的是資源位址（web vs api_v2），直接改名會造成毀滅性停機！試著勾選上方的「加上 moved {} 區塊」再執行一次 Plan 看看差異。';
+          calloutTitle.textContent = '雲端資源遭人誤刪：Plan 記憶體標記消失，並規劃自動補建';
+          calloutBody.textContent = 'Terraform 在記憶體快照中標記 vm-web-8412 已消失（磁碟／GCS 上的 .tfstate 檔尚未改動）；比對 HCL 仍宣告需要這台主機，因此 Plan 顯示 + 1 to add。執行 terraform apply 會補建並更新帳本；若改跑 apply -refresh-only 則只會把帳本紀錄移除而不補建。';
+        } else if (state.scenario === 'rename') {
+          if (state.hasMoved) {
+            planStatus.textContent = 'Plan: 0 to add, 0 to change, 0 to destroy.（1 resource moved in plan without downtime）';
+            lines = [
+              { cls: 'tf-diff-muted', text: 'google_compute_instance.api_v2: Refreshing state... [id=vm-web-8412]' },
+              { cls: 'tf-diff-add', text: '  # google_compute_instance.web has moved to google_compute_instance.api_v2' },
+              { cls: 'tf-diff-add', text: 'Plan: 0 to add, 0 to change, 0 to destroy. Zero GCP API write calls! 線上 VM 零停機。' }
+            ];
+            callout.className = 'ka-callout ka-callout--ok';
+            calloutTitle.textContent = '加上 moved {} 成功化解重建！Plan 僅預覽位址搬遷';
+            calloutBody.textContent = 'moved {} 是在 Plan／Apply 階段執行的位址搬遷（非 Refresh）；目前 plan 僅預覽搬遷計畫，實際執行 terraform apply 後才會把 .tfstate 內的邏輯位址改為 api_v2，對 GCP 零寫入、主機零停機。';
+          } else {
+            planStatus.textContent = 'Plan: 1 to add, 0 to change, 1 to destroy.（危險！改名變成砍舊建新）';
+            lines = [
+              { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+              { cls: 'tf-diff-add', text: '  + resource "google_compute_instance" "api_v2" { ... }' },
+              { cls: 'tf-diff-del', text: '  - resource "google_compute_instance" "web" { id = "vm-web-8412" -> null }' }
+            ];
+            callout.className = 'ka-callout ka-callout--danger';
+            calloutTitle.textContent = '重構陷阱！未寫 moved {} 導致 Terraform 以為「要刪舊機、建新機」';
+            calloutBody.textContent = '因為 Terraform 認的是資源位址（web vs api_v2），直接改名會造成毀滅性停機！試著勾選上方的「加上 moved {} 區塊」再執行一次 terraform plan 看看差異。';
+          }
+        }
+      } else if (isRefreshApply) {
+        if (state.scenario === 'clean') {
+          planStatus.textContent = 'No changes. Remote objects match the Terraform state.';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-add', text: 'No changes. Remote objects match the Terraform state.' }
+          ];
+          callout.className = 'ka-callout ka-callout--ok';
+          calloutTitle.textContent = '無外部漂移：.tfstate 維持 v1';
+          calloutBody.textContent = '雲端實況與 .tfstate 完全吻合，因此無需改寫帳本檔案，GCP 也不會被更動。';
+        } else if (state.scenario === 'hcl-change') {
+          planStatus.textContent = 'No changes. Remote objects match the Terraform state.（略過 HCL 修改）';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-add', text: 'No changes. Remote objects match the Terraform state.（-refresh-only 略過 HCL 資源修改）' }
+          ];
+          callout.className = 'ka-callout ka-callout--info';
+          calloutTitle.textContent = '純對帳模式略過 HCL 升規：帳本維持 v1';
+          calloutBody.textContent = '-refresh-only 只核對「舊 State vs GCP 現況」並刻意略過 HCL 升規；要升級 VM 請改跑正常 terraform plan → terraform apply。';
+        } else if (state.scenario === 'console-drift') {
+          planStatus.textContent = 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.（帳本已寫入 v2）';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-muted', text: 'google_compute_firewall.https: Refreshing state... [id=allow-https]' },
+            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
+            { cls: 'tf-diff-chg', text: '  ~ resource "google_compute_firewall" "https" {' },
+            { cls: 'tf-diff-chg', text: '      ~ allow { ports = ["443"] -> ["443", "22"] }' },
+            { cls: 'tf-diff-muted', text: '    }' },
+            { cls: 'tf-diff-muted', text: 'Would you like to update the Terraform state to snapshot these changes?' },
+            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.' }
+          ];
+          callout.className = 'ka-callout ka-callout--warn';
+          calloutTitle.textContent = '帳本已升級至 v2（GCP 未受更動）— 記得同步修改 HCL！';
+          calloutBody.textContent = '帳本已正式寫入 ["443", "22"]（下游 output／terraform_remote_state 同步更新），GCP 未受更動；但 HCL 仍寫 ["443"]，務必同步改寫 HCL，否則下次正常 terraform apply 仍會把 22 Port 關回去！';
+        } else if (state.scenario === 'outband-del') {
+          planStatus.textContent = 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.（帳本已移除消失資源）';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-rep', text: 'Note: Objects have changed outside of Terraform' },
+            { cls: 'tf-diff-del', text: '  # google_compute_instance.web has been deleted' },
+            { cls: 'tf-diff-muted', text: 'Would you like to update the Terraform state to snapshot these changes?' },
+            { cls: 'tf-diff-add', text: '  Enter a value: yes' },
+            { cls: 'tf-diff-add', text: 'Apply complete! Resources: 0 added, 0 changed, 0 destroyed.' }
+          ];
+          callout.className = 'ka-callout ka-callout--danger';
+          calloutTitle.textContent = '帳本已確認移除消失的 vm-web-8412（GCP 不會自動補建）';
+          calloutBody.textContent = 'v2 帳本已正式反映雲端資源不存在。要復原主機可接著跑正常 terraform apply 補建，不再需要則刪除對應 HCL 區塊。';
+        } else if (state.scenario === 'rename') {
+          planStatus.textContent = 'No changes. Remote objects match the Terraform state.（維持 v1）';
+          lines = [
+            { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
+            { cls: 'tf-diff-add', text: 'No drift detected on GCP object vm-web-8412.' }
+          ];
+          callout.className = 'ka-callout ka-callout--info';
+          calloutTitle.textContent = '資源改名非外部雲端漂移：維持 v1 帳本';
+          calloutBody.textContent = '資源改名屬於 HCL 結構重構而非外部雲端漂移，請勾選 moved {} 並以正常 terraform plan → terraform apply 完成零停機帳本搬遷。';
         }
       }
 
@@ -229,22 +344,30 @@
     if (movedToggle) {
       movedToggle.addEventListener('change', function () {
         state.hasMoved = movedToggle.checked;
-        if (state.planned && state.scenario === 'rename') {
-          state.tfstate.addr = state.hasMoved ? 'google_compute_instance.api_v2' : BASELINE.state.addr;
-        }
         render();
       });
     }
 
     if (btnPlan) {
       btnPlan.addEventListener('click', function () {
-        state.planned = true;
+        state.actionMode = 'plan';
+        state.tfstateVersion = 'v1';
+        state.tfstate = Object.assign({}, BASELINE.state);
+        render();
+      });
+    }
+
+    if (btnRefreshApply) {
+      btnRefreshApply.addEventListener('click', function () {
+        state.actionMode = 'refresh-apply';
+        state.tfstateVersion = 'v1';
+        state.tfstate = Object.assign({}, BASELINE.state);
         if (state.scenario === 'console-drift') {
           state.tfstate.ports = state.gcp.ports;
+          state.tfstateVersion = 'v2';
         } else if (state.scenario === 'outband-del') {
           state.tfstate.exists = false;
-        } else if (state.scenario === 'rename' && state.hasMoved) {
-          state.tfstate.addr = 'google_compute_instance.api_v2';
+          state.tfstateVersion = 'v2';
         }
         render();
       });

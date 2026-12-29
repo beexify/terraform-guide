@@ -63,12 +63,12 @@
       previewKind: 'state-lock',
       tags: ['tfstate', 'GCS Backend', 'State Lock', 'Config Drift', 'moved / import'],
       highlights: [
-        'Config × State × GCP 實況三方沙盒：注入手改 Console 漂移與誤刪事件，即時推演 Refresh & Plan',
+        'Config × State × GCP 實況三方沙盒：注入手改 Console 漂移與誤刪事件，即時對比 terraform plan（唯讀預覽）與 apply -refresh-only（同步帳本）',
         '併發寫入與 GCS 鎖定動畫：對比 Local 無鎖碰撞災難與 GCS 原生 .tflock ＋ Versioning 防護',
         'GCS Backend 與 Bootstrap 範本：含 Uniform Bucket-Level Access、Versioning 與 prevent_destroy 防誤刪',
         'State 手術決策工具：快速選用現代宣告式 import / moved / removed 區塊取代危險手動操作'
       ],
-      updatedAt: '2026-12-26'
+      updatedAt: '2026-12-29'
     },
     {
       id: 'hcl-and-modules',

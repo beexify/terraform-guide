@@ -38,7 +38,7 @@
 
         <div class="ka-formula" style="margin-top:1.25rem;">
           <span class="ka-formula__label">核心公式</span>
-          <span>Plan 執行計畫 ＝ Diff( 期望設定 Config（.tf）, 經 Refresh 校準後的 State 帳本 )</span>
+          <span>Plan 執行計畫 ＝ Diff( 期望設定 Config（.tf）, 記憶體內 Refresh 取得的雲端現況 )</span>
         </div>
 
         <div class="ka-hero__actions">
@@ -101,7 +101,7 @@
               </div>
               <h3>大幅縮短 Plan 查詢耗時</h3>
               <p style="color:var(--ka-ink-2);font-size:0.9rem;">
-                State 記錄上次已知的所有資源屬性。當專案規模上千個資源時，可搭配 <code>-refresh=false</code> 或針對性檢查，不必每次都從零掃描整個 GCP Project。
+                State 記錄上次已知的所有資源屬性。當專案規模上千個資源時，偶爾會搭配 <code>-refresh=false</code> 跳過雲端查詢以加速 Plan，但同時會關閉漂移偵測——若雲端資源已被外部改動，可能漏抓漂移或產出失真計畫，平常應維持預設開啟 Refresh。
               </p>
             </article>
 
@@ -132,7 +132,7 @@
             <span class="ka-eyebrow">02 / Three-Way Reconciliation &amp; Drift</span>
             <h2 id="heading-three-way">三方比對沙盒：Config × State × GCP 雲端實況</h2>
             <p>
-              先選取下方一個事件注入（例如「工程師偷改 GCP Console」或「重構改名」），觀察三方出現什麼落差；接著按下 <strong>「執行 Refresh &amp; Plan」</strong>，看 Terraform 如何偵測漂移（Config Drift）並算準執行計畫。
+              先選取下方一個事件注入（例如「工程師偷改 GCP Console」或「重構改名」），觀察三方出現什麼落差；再比較 <strong>「<code>terraform plan</code>（唯讀預覽，不改 <code>.tfstate</code> 檔）」</strong> 與 <strong>「<code>apply -refresh-only</code>（確認後只將外部漂移寫回 <code>.tfstate</code>，不動雲端）」</strong> 的本質差異。
             </p>
           </div>
 
@@ -152,7 +152,8 @@
               </label>
 
               <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-                <button type="button" class="ka-btn ka-btn--primary ka-btn--sm" id="tf-btn-run-plan">▶ 執行 Refresh &amp; Plan</button>
+                <button type="button" class="ka-btn ka-btn--primary ka-btn--sm" id="tf-btn-run-plan">▶ terraform plan（唯讀預覽）</button>
+                <button type="button" class="ka-btn ka-btn--ok ka-btn--sm" id="tf-btn-run-refresh-apply">↻ apply -refresh-only（只更新 .tfstate）</button>
                 <button type="button" class="ka-btn ka-btn--sm" id="tf-btn-reset-drift">↺ 重設基準狀態</button>
               </div>
             </div>
@@ -169,7 +170,7 @@
               <div class="tf-world-card" id="tf-card-state">
                 <div class="tf-world-card__head">
                   <span class="tf-world-card__title">2. State (.tfstate)</span>
-                  <span class="ka-tag ka-tag--info" id="tf-badge-state">帳本紀錄</span>
+                  <span class="ka-tag ka-tag--info" id="tf-badge-state">磁碟 / GCS 帳本（v1）</span>
                 </div>
                 <div class="tf-world-kv" id="tf-kv-state"></div>
               </div>
@@ -185,8 +186,8 @@
 
             <div class="tf-terminal" style="margin-bottom:0.85rem;">
               <div class="tf-terminal__bar">
-                <span>$ terraform plan 模擬輸出</span>
-                <span id="tf-drift-plan-status">狀態：待執行 Refresh &amp; Plan</span>
+                <span id="tf-drift-terminal-cmd">$ terraform plan 模擬輸出</span>
+                <span id="tf-drift-plan-status">待執行：點上方按鈕比較 plan 與 apply -refresh-only</span>
               </div>
               <div class="tf-terminal__body" id="tf-drift-plan-output"></div>
             </div>
@@ -194,6 +195,80 @@
             <div class="ka-callout ka-callout--info" id="tf-drift-callout" aria-live="polite">
               <div class="ka-callout__title" id="tf-drift-callout-title">推演說明</div>
               <p id="tf-drift-callout-body"></p>
+            </div>
+          </div>
+
+          <div class="ka-card" style="margin-top:1.1rem;">
+            <h3 style="margin-top:0;">五大指令與 <code>-refresh=false</code> 一次分清：Planning Modes 兩組配對</h3>
+            <p style="color:var(--ka-ink-2);font-size:0.9rem;margin-top:0.35rem;">
+              只要拆成「<strong>動作</strong>（<code>plan</code>＝唯讀預覽、<code>apply</code>＝確認後寫入）× <strong>範圍</strong>（預設＝讓雲端對齊 <code>.tf</code>、<code>-refresh-only</code>＝單純讓 <code>.tfstate</code> 對齊雲端）」，就不會再把預覽和寫入帳本搞混。
+            </p>
+
+            <div class="ka-table-wrap">
+              <table class="ka-table">
+                <thead>
+                  <tr>
+                    <th>指令</th>
+                    <th>查雲端 API？</th>
+                    <th>修改 .tfstate？</th>
+                    <th>修改雲端資源？</th>
+                    <th>核心定位與實務注意事項</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code class="tf-cmd-code">terraform plan</code></td>
+                    <td>是（僅記憶體）</td>
+                    <td>否</td>
+                    <td>否</td>
+                    <td>預設模式預覽：比對「雲端現況 → <code>.tf</code>」並產出變更計畫；對帳本唯讀。Terraform 1.2+ 預設只顯示與本次變更有關的漂移。</td>
+                  </tr>
+                  <tr>
+                    <td><code class="tf-cmd-code">terraform apply</code></td>
+                    <td>是</td>
+                    <td>是*</td>
+                    <td>是</td>
+                    <td>預設模式執行：確認 <code>yes</code> 後修改雲端並寫入帳本。*若雲端已與 <code>.tf</code> 一致（0 變更），會回報 <code>No changes</code> 結束、不會順便把漂移寫回 <code>.tfstate</code>。</td>
+                  </tr>
+                  <tr>
+                    <td><code class="tf-cmd-code">terraform plan -refresh-only</code></td>
+                    <td>是（僅記憶體）</td>
+                    <td>否</td>
+                    <td>否</td>
+                    <td>純對帳模式預覽：忽略 <code>.tf</code> 資源修改，完整列出「舊 <code>.tfstate</code> → 雲端現況」所有漂移（含 <code>ignore_changes</code> 與未宣告欄位）與 <code>output</code> 變動；最適合 CI 定期 Drift 稽核。</td>
+                  </tr>
+                  <tr>
+                    <td><code class="tf-cmd-code">terraform apply -refresh-only</code></td>
+                    <td>是</td>
+                    <td>是（確認後）</td>
+                    <td>否</td>
+                    <td>純對帳模式執行：顯示漂移並等你確認 <code>yes</code> 後只更新 <code>.tfstate</code>（含 <code>output</code>），絕不動雲端資源。若要永久保留外部改動，仍須同步更新 <code>.tf</code>。</td>
+                  </tr>
+                  <tr>
+                    <td><code class="tf-cmd-code">terraform refresh</code><br /><span class="ka-tag ka-tag--danger" style="margin-top:0.25rem;">已棄用</span></td>
+                    <td>是</td>
+                    <td>是（直接覆寫）</td>
+                    <td>否</td>
+                    <td>官方已列為 Deprecated，等同 <code>apply -refresh-only -auto-approve</code>——跳過預覽與確認直接覆寫帳本，憑證或 API 異常時恐誤清整份帳本。</td>
+                  </tr>
+                  <tr>
+                    <td><code class="tf-cmd-code">plan / apply -refresh=false</code></td>
+                    <td>否</td>
+                    <td><code>plan</code> 否 / <code>apply</code> 是</td>
+                    <td><code>plan</code> 否 / <code>apply</code> 是</td>
+                    <td>跳過雲端查詢，直接拿舊 <code>.tfstate</code> 比對 <code>.tf</code>；大型專案偶爾加速用，但會盲於外部漂移，可能誤判 <code>No changes</code>、撞 404/<code>etag</code> 衝突或靜默覆蓋。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="ka-callout ka-callout--tip" style="margin-top:0.9rem;">
+              <div class="ka-callout__title">實務口訣：遇到外部變動的三種處理路徑（別用錯工具）</div>
+              <ul class="tf-drift-list">
+                <li><strong>既有資源被誤改，想還原成 <code>.tf</code></strong>：直接執行 <code>terraform plan</code> → <code>terraform apply</code> 覆蓋回藍圖並更新帳本。</li>
+                <li><strong>既有資源被緊急修正，想永久保留</strong>：同步修改 <strong><code>.tf</code> 程式碼</strong> ＋ 執行 <strong><code>terraform apply -refresh-only</code></strong>（缺一不可；未更新 <code>.tfstate</code> 會導致 <code>terraform output</code> 與跨專案 <code>terraform_remote_state</code> 讀到舊值）。</li>
+                <li><strong>外部「全新建立」的未納管資源</strong>：<code>refresh</code> 只查詢 <code>.tfstate</code> 既有清單，永遠看不到外部新建資源；想納管請用下方第 05 節的 <strong><code>import {}</code> 區塊</strong>，否則直接於 Console 刪除。</li>
+              </ul>
             </div>
           </div>
         </section>
