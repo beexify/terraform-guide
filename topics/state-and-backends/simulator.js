@@ -634,7 +634,7 @@
       }
     }
 
-    return {
+    return enrichWorkbenchSnapshot({
       scenarioKey: scenarioKey,
       cmd: cmd,
       phase: effectivePhase,
@@ -649,68 +649,169 @@
       calloutTone: calloutTone,
       calloutTitle: calloutTitle,
       calloutBody: calloutBody
-    };
+    });
   }
 
-  function toneColors(tone, p) {
-    if (tone === 'ok') return { main: p.ok, soft: p.okSoft, border: p.okBorder, fg: p.okFg };
-    if (tone === 'warn') return { main: p.warn, soft: p.warnSoft, border: p.warnBorder, fg: p.warnFg };
-    if (tone === 'danger') return { main: p.danger, soft: p.dangerSoft, border: p.dangerBorder, fg: p.dangerFg };
-    if (tone === 'info') return { main: p.info, soft: p.infoSoft, border: p.infoBorder, fg: p.infoFg };
-    if (tone === 'accent') return { main: p.accent, soft: p.accentSoft, border: p.accentBorder, fg: p.accentFg };
-    return { main: p.muted, soft: p.recessed, border: p.borderStrong, fg: p.ink };
+  function enrichWorkbenchSnapshot(snap) {
+    var scenarioKey = snap.scenarioKey;
+    var isRefreshOnly = snap.cmd === 'refresh-only';
+    var hasDrift = scenarioKey === 'console-drift' || scenarioKey === 'outband-del' || scenarioKey === 'mixed-both';
+    var hasHclDiff = scenarioKey === 'hcl-change' || scenarioKey === 'mixed-both';
+
+    // Concise Core waiting text when memory pill is hidden
+    snap.core.waitingText =
+      snap.phase === 'before'
+        ? '等待啟動：執行後讀取並比對下方三方'
+        : snap.phase === 'after-no'
+        ? '記憶體快照已丟棄，三方皆零寫入'
+        : !snap.hasPrompt
+        ? '無外部漂移，已直接結束'
+        : isRefreshOnly
+        ? '已將雲端實況寫回帳本 v2'
+        : '已對齊雲端並寫入帳本 v2';
+
+    // .tf file_write row & concise 1-line footers
+    snap.tf.fileWrite = '永不自動改寫';
+    snap.tf.fileWriteTone = '';
+
+    if (snap.phase === 'before') {
+      snap.tf.footText = hasHclDiff ? '已人工改為 e2-standard-2' : '維持原始宣告設定';
+      snap.state.footText = '停留於上次套用 v1 快照';
+      snap.gcp.footText = !snap.gcp.exists
+        ? 'Console 誤刪，API 回傳 404'
+        : hasDrift
+        ? 'Console 手動多加 allow-ssh'
+        : '與 v1 帳本完全相符';
+    } else if (snap.phase === 'pre-yes') {
+      snap.tf.footText = isRefreshOnly ? '略過資源變更，不改檔' : '僅讀取期望藍圖，不改檔';
+      if (scenarioKey === 'outband-del') {
+        snap.state.footText = '磁碟仍 v1｜記憶體標記 404';
+      } else if (hasDrift) {
+        snap.state.footText = '磁碟仍 v1｜記憶體偵測 allow-ssh';
+      } else {
+        snap.state.footText = isRefreshOnly ? '磁碟仍 v1｜記憶體比對無漂移' : '磁碟仍 v1｜記憶體與雲端一致';
+      }
+      snap.gcp.footText = isRefreshOnly ? '僅 GET 查詢，絕不動雲端' : '僅 GET 查詢，等待 yes 確認';
+    } else if (snap.phase === 'after-no') {
+      snap.tf.footText = '輸入 no 取消，維持原狀';
+      snap.state.footText = '丟棄記憶體快照，維持 v1';
+      snap.gcp.footText = '已取消，雲端零異動';
+    } else {
+      // after-yes
+      if (!isRefreshOnly) {
+        snap.tf.footText = '指令永不自動改寫 .tf';
+        if (scenarioKey === 'console-drift') {
+          snap.state.footText = '寫入 v2：已記錄還原後 tags';
+          snap.gcp.footText = '已移除 allow-ssh 對齊 .tf';
+        } else if (scenarioKey === 'hcl-change') {
+          snap.state.footText = '寫入 v2：e2-standard-2';
+          snap.gcp.footText = '已原地升規 e2-standard-2';
+        } else if (scenarioKey === 'outband-del') {
+          snap.state.footText = '寫入 v2：綁定 ' + BASE.newId;
+          snap.gcp.footText = '已補建新 VM（' + BASE.newId + '）';
+        } else {
+          snap.state.footText = '寫入 v2：升規＋還原 tags';
+          snap.gcp.footText = '已升規並移除 allow-ssh';
+        }
+      } else if (!snap.hasPrompt) {
+        snap.tf.fileWrite = '升規未套用';
+        snap.tf.fileWriteTone = 'warn';
+        snap.tf.footText = '-refresh-only 略過升規';
+        snap.state.footText = '無外部漂移，維持 v1';
+        snap.gcp.footText = '零異動，未呼叫寫入 API';
+      } else {
+        snap.tf.fileWrite = '⚠ 須人工補改 .tf';
+        snap.tf.fileWriteTone = 'warn';
+        if (scenarioKey === 'outband-del') {
+          snap.tf.footText = '仍宣告 VM，請手動決定去留';
+          snap.state.footText = '寫入 v2：移除消失的紀錄';
+          snap.gcp.footText = '零異動，未自動補建 VM';
+        } else if (scenarioKey === 'mixed-both') {
+          snap.tf.footText = '升規未套用，須補改 tags';
+          snap.state.footText = '寫入 v2：同步 allow-ssh';
+          snap.gcp.footText = '零異動，維持 e2-medium';
+        } else {
+          snap.tf.footText = '須人工同步 allow-ssh';
+          snap.state.footText = '寫入 v2：同步 allow-ssh';
+          snap.gcp.footText = '零異動，未呼叫寫入 API';
+        }
+      }
+    }
+
+    // Concise badge text for card headers on narrow desktop columns
+    if (snap.phase === 'before' && snap.state.badgeText === '磁碟 / GCS（v1）') {
+      snap.state.badgeText = 'v1 快照';
+    }
+    if (snap.phase === 'pre-yes' && isRefreshOnly && snap.hasPrompt) {
+      snap.tf.badgeText = '略過變更';
+    }
+    if (snap.phase === 'after-yes' && isRefreshOnly && snap.hasPrompt) {
+      snap.tf.badgeText = '待人工同步';
+      snap.gcp.badgeText = !snap.gcp.exists ? '維持 404' : '零異動';
+      snap.state.badgeText = !snap.state.exists ? 'v2 已移除' : 'v2 已同步';
+    }
+
+    // 3 net-effect chips for bottom-right verdict panel
+    if (snap.phase === 'before') {
+      snap.impactChips = [
+        { key: '.tf', text: hasHclDiff ? '已改升規' : '待命', tone: hasHclDiff ? 'warn' : 'muted' },
+        { key: '.tfstate', text: 'v1 舊帳本', tone: 'muted' },
+        { key: 'Resource', text: !snap.gcp.exists ? '404 消失' : hasDrift ? '有漂移' : '一致', tone: !snap.gcp.exists ? 'danger' : hasDrift ? 'warn' : 'ok' }
+      ];
+    } else if (snap.phase === 'pre-yes') {
+      snap.impactChips = [
+        { key: '.tf', text: isRefreshOnly ? '略過變更' : '唯讀', tone: isRefreshOnly ? 'muted' : 'info' },
+        { key: '.tfstate', text: '維持 v1', tone: 'info' },
+        { key: 'Resource', text: !snap.gcp.exists ? 'GET 404' : 'GET 唯讀', tone: 'info' }
+      ];
+    } else if (snap.phase === 'after-no') {
+      snap.impactChips = [
+        { key: '.tf', text: '零異動', tone: 'muted' },
+        { key: '.tfstate', text: '維持 v1', tone: 'danger' },
+        { key: 'Resource', text: '零異動', tone: 'muted' }
+      ];
+    } else if (!isRefreshOnly) {
+      snap.impactChips = [
+        { key: '.tf', text: '未改寫', tone: 'muted' },
+        { key: '.tfstate', text: '寫入 v2', tone: 'ok' },
+        { key: 'Resource', text: scenarioKey === 'outband-del' ? '已補建' : '已對齊 .tf', tone: 'ok' }
+      ];
+    } else if (!snap.hasPrompt) {
+      snap.impactChips = [
+        { key: '.tf', text: '升規未套用', tone: 'warn' },
+        { key: '.tfstate', text: '維持 v1', tone: 'info' },
+        { key: 'Resource', text: '零異動', tone: 'info' }
+      ];
+    } else {
+      snap.impactChips = [
+        { key: '.tf', text: '須人工補改', tone: 'warn' },
+        { key: '.tfstate', text: !snap.state.exists ? 'v2 移除紀錄' : '寫入 v2', tone: !snap.state.exists ? 'danger' : 'ok' },
+        { key: 'Resource', text: '零異動', tone: 'info' }
+      ];
+    }
+
+    return snap;
   }
 
-  function drawFlowConnector(ctx, x1, y1, x2, y2, arrow, p) {
-    var tc = toneColors(arrow.tone, p);
-    ctx.save();
-    ctx.strokeStyle = tc.main;
-    ctx.fillStyle = tc.main;
-    ctx.lineWidth = arrow.dashed ? 1.8 : 2.6;
-    if (arrow.dashed) {
-      ctx.setLineDash([5, 4]);
+  function renderArrowSvg(dir, dashed) {
+    var dashAttr = dashed ? ' stroke-dasharray="4 3"' : '';
+    var body = '';
+    if (dir === 'up') {
+      body =
+        '<line x1="12" y1="8" x2="12" y2="47" stroke="currentColor" stroke-width="2"' + dashAttr + ' />' +
+        '<polygon points="12,1 7,9 17,9" fill="currentColor" />';
+    } else if (dir === 'down') {
+      body =
+        '<line x1="12" y1="1" x2="12" y2="40" stroke="currentColor" stroke-width="2"' + dashAttr + ' />' +
+        '<polygon points="12,47 7,39 17,39" fill="currentColor" />';
+    } else {
+      body = '<line x1="12" y1="2" x2="12" y2="46" stroke="currentColor" stroke-width="1.6"' + dashAttr + ' />';
     }
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    if (arrow.dir === 'up' || arrow.dir === 'down') {
-      var tipX = arrow.dir === 'up' ? x1 : x2;
-      var tipY = arrow.dir === 'up' ? y1 : y2;
-      var angle = arrow.dir === 'up' ? Math.atan2(y1 - y2, x1 - x2) : Math.atan2(y2 - y1, x2 - x1);
-      var headLen = 8;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(tipX - headLen * Math.cos(angle - Math.PI / 6), tipY - headLen * Math.sin(angle - Math.PI / 6));
-      ctx.lineTo(tipX - headLen * Math.cos(angle + Math.PI / 6), tipY - headLen * Math.sin(angle + Math.PI / 6));
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    if (arrow.label) {
-      ctx.font = '700 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-      var tw = Math.ceil(ctx.measureText(arrow.label).width);
-      var pw = tw + 14;
-      var ph = 22;
-      var mx = (x1 + x2) / 2 - pw / 2;
-      var my = (y1 + y2) / 2 - ph / 2;
-      drawRoundedRect(ctx, mx, my, pw, ph, 11);
-      ctx.fillStyle = tc.soft;
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = tc.border;
-      ctx.stroke();
-      ctx.fillStyle = tc.main;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(arrow.label, mx + pw / 2, my + ph / 2 + 0.5);
-    }
-    ctx.restore();
+    return '<svg class="tf-flow-svg" viewBox="0 0 24 48" aria-hidden="true">' + body + '</svg>';
   }
 
   function initApplyVisualizer() {
+    var workbench = document.getElementById('tf-apply-workbench');
     var scenarioWrap = document.getElementById('tf-drift-scenarios');
     var cmdGroup = document.getElementById('tf-cmd-group');
     var stepper = document.getElementById('tf-phase-stepper');
@@ -718,7 +819,13 @@
     var btnPrimary = document.getElementById('tf-btn-primary-step');
     var btnCancel = document.getElementById('tf-btn-cancel-no');
     var btnAutoplay = document.getElementById('tf-btn-autoplay');
-    var canvas = document.getElementById('tf-apply-canvas');
+
+    var coreBar = document.getElementById('tf-core-bar');
+    var coreCmd = document.getElementById('tf-core-cmd');
+    var coreNote = document.getElementById('tf-core-note');
+    var coreBadge = document.getElementById('tf-core-badge');
+    var flowLane = document.getElementById('tf-flow-lane');
+    var mobileGapNote = document.getElementById('tf-mobile-gap-note');
 
     var cardHcl = document.getElementById('tf-card-hcl');
     var cardState = document.getElementById('tf-card-state');
@@ -726,6 +833,9 @@
     var badgeHcl = document.getElementById('tf-badge-hcl');
     var badgeState = document.getElementById('tf-badge-state');
     var badgeGcp = document.getElementById('tf-badge-gcp');
+    var mflowHcl = document.getElementById('tf-mflow-hcl');
+    var mflowState = document.getElementById('tf-mflow-state');
+    var mflowGcp = document.getElementById('tf-mflow-gcp');
     var kvHcl = document.getElementById('tf-kv-hcl');
     var kvState = document.getElementById('tf-kv-state');
     var kvGcp = document.getElementById('tf-kv-gcp');
@@ -739,8 +849,9 @@
     var callout = document.getElementById('tf-drift-callout');
     var calloutTitle = document.getElementById('tf-drift-callout-title');
     var calloutBody = document.getElementById('tf-drift-callout-body');
+    var impactPills = document.getElementById('tf-drift-impact-pills');
 
-    if (!scenarioWrap || !cmdGroup || !stepper || !canvas || !window.KA) return;
+    if (!scenarioWrap || !cmdGroup || !stepper || !coreBar || !flowLane) return;
 
     var state = {
       scenario: 'console-drift',
@@ -748,7 +859,6 @@
       phase: 'before' // 'before' | 'pre-yes' | 'after-yes' | 'after-no'
     };
     var autoTimer = null;
-    var currentSnap = null;
 
     var scenarioBtns = scenarioWrap.querySelectorAll('[data-scenario]');
     var cmdBtns = cmdGroup.querySelectorAll('[data-cmd]');
@@ -790,313 +900,96 @@
 
     function kvRow(k, v, tone) {
       var cls = 'tf-kv-row' + (tone ? ' tf-kv-row--' + tone : '');
-      return '<div class="' + cls + '"><span class="tf-kv-row__k">' + esc(k) + '</span><span class="tf-kv-row__v">' + esc(v) + '</span></div>';
+      return (
+        '<div class="' + cls + '">' +
+        '<span class="tf-kv-row__k">' + esc(k) + '</span>' +
+        '<span class="tf-kv-row__v" title="' + esc(v) + '">' + esc(v) + '</span>' +
+        '</div>'
+      );
     }
 
-    function drawApplyCanvas(snap) {
-      if (!snap || !canvas) return;
-      var parentW = (canvas.parentElement && canvas.parentElement.clientWidth) || canvas.clientWidth || 640;
-      var isMobile = parentW < 620;
-      var logicalH = isMobile ? 385 : 265;
-      var setup = window.KA.setupHiDPICanvas(canvas, logicalH);
-      if (!setup || !setup.ctx) return;
-      var ctx = setup.ctx;
-      var w = setup.width;
-      var h = setup.height;
-      var p = window.KA.getPalette();
-
-      ctx.clearRect(0, 0, w, h);
-
-      var coreTc = toneColors(snap.core.tone, p);
-
-      if (isMobile) {
-        var mPad = 14;
-        var mW = w - mPad * 2;
-        var coreH = snap.core.showMemoryPill ? 84 : 64;
-
-        // Top Core Card
-        drawRoundedRect(ctx, mPad, 12, mW, coreH, 9);
-        ctx.fillStyle = snap.core.tone === 'neutral' ? p.surface : coreTc.soft;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = coreTc.main;
-        ctx.stroke();
-
-        ctx.fillStyle = p.ink;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = '700 12.5px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-        ctx.fillText('Terraform Core', mPad + 12, 34, mW - 24);
-
-        ctx.fillStyle = coreTc.main;
-        ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-        ctx.fillText(snap.core.cmdText.replace('$ ', ''), mPad + 12, 53, mW - 24);
-
-        // Mobile core badge
-        ctx.fillStyle = coreTc.main;
-        ctx.font = '700 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(snap.core.badge, mPad + mW - 12, 34, mW * 0.52);
-
-        if (snap.core.showMemoryPill) {
-          drawRoundedRect(ctx, mPad + 12, 62, mW - 24, 22, 5);
-          ctx.fillStyle = p.surface;
-          ctx.fill();
-          ctx.setLineDash([4, 3]);
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = coreTc.border;
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = p.ink2;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = '600 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
-          ctx.fillText(snap.core.memoryText, mPad + mW / 2, 73, mW - 36);
-        }
-
-        var nodes = [
-          { title: '1. .tf 設定檔', sub: snap.tf.nodeSub, arrow: snap.tf.arrow, cardTone: snap.tf.cardTone },
-          { title: '2. .tfstate 帳本', sub: snap.state.nodeSub, arrow: snap.state.arrow, cardTone: snap.state.cardTone },
-          { title: '3. Resource 雲端', sub: snap.gcp.nodeSub, arrow: snap.gcp.arrow, cardTone: snap.gcp.cardTone }
-        ];
-
-        var startY = 12 + coreH + 22;
-        var rowGap = 14;
-        var rowH = 74;
-
-        for (var i = 0; i < nodes.length; i++) {
-          var ny = startY + i * (rowH + rowGap);
-          var n = nodes[i];
-          var nTone =
-            n.cardTone === 'is-ok'
-              ? 'ok'
-              : n.cardTone === 'is-changed'
-              ? 'warn'
-              : n.cardTone === 'is-danger'
-              ? 'danger'
-              : n.cardTone === 'is-info'
-              ? 'info'
-              : 'neutral';
-          var nTc = toneColors(nTone, p);
-
-          drawRoundedRect(ctx, mPad, ny, mW, rowH, 8);
-          ctx.fillStyle = nTone === 'neutral' ? p.surface : nTc.soft;
-          ctx.fill();
-          ctx.lineWidth = 1.8;
-          ctx.strokeStyle = nTone === 'neutral' ? p.borderStrong : nTc.main;
-          ctx.stroke();
-
-          ctx.fillStyle = p.ink;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'alphabetic';
-          ctx.font = '700 12.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-          ctx.fillText(n.title, mPad + 12, ny + 29, mW - 135);
-
-          ctx.fillStyle = nTone === 'neutral' ? p.ink2 : nTc.main;
-          ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-          ctx.fillText(n.sub, mPad + 12, ny + 53, mW - 135);
-
-          // Action pill on the right
-          var pillText = n.arrow ? n.arrow.label : '待命';
-          var pillTc = toneColors(n.arrow ? n.arrow.tone : 'neutral', p);
-          ctx.font = '700 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
-          var pillW = Math.min(118, Math.max(76, Math.ceil(ctx.measureText(pillText).width) + 14));
-          var pillX = mPad + mW - pillW - 10;
-          drawRoundedRect(ctx, pillX, ny + 24, pillW, 26, 13);
-          ctx.fillStyle = pillTc.soft;
-          ctx.fill();
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = pillTc.border;
-          ctx.stroke();
-          ctx.fillStyle = pillTc.main;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(pillText, pillX + pillW / 2, ny + 37, pillW - 10);
-        }
-
-        // Subtle gap notice at bottom on mobile in 'before' phase
-        if (snap.gapBadges.length > 0) {
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'alphabetic';
-          ctx.fillStyle = p.muted;
-          ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-          var summary = snap.gapBadges.map(function (g) { return g.text; }).join('  ·  ');
-          ctx.fillText('初始狀態落差：' + summary, w / 2, h - 10, w - 24);
-        }
+    function setMobileFlow(el, arrow) {
+      if (!el) return;
+      if (!arrow || !arrow.label) {
+        el.textContent = '';
+        el.className = 'tf-mobile-flow tf-is-hidden';
         return;
       }
+      el.textContent = arrow.label;
+      el.className = 'tf-mobile-flow tf-mobile-flow--' + (arrow.tone || 'muted');
+    }
 
-      // Desktop layout (parentW >= 620, logicalH = 265)
-      var pad = 20;
-      var gap = 22;
-      var boxW = Math.floor((w - pad * 2 - gap * 2) / 3);
-      var xs = [pad, pad + boxW + gap, pad + (boxW + gap) * 2];
-      var cxs = [xs[0] + boxW / 2, xs[1] + boxW / 2, xs[2] + boxW / 2];
-
-      // Core Box (top centered)
-      var coreW = Math.min(w - pad * 2, Math.max(420, boxW * 2 + gap));
-      var coreX = (w - coreW) / 2;
-      var coreY = 16;
-      var coreH = 74;
-
-      drawRoundedRect(ctx, coreX, coreY, coreW, coreH, 10);
-      ctx.fillStyle = snap.core.tone === 'neutral' ? p.surface : coreTc.soft;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = coreTc.main;
-      ctx.stroke();
-
-      ctx.fillStyle = p.ink;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'alphabetic';
-      ctx.font = '700 13px "Plus Jakarta Sans", "Noto Sans TC", sans-serif';
-      ctx.fillText('Terraform Core', coreX + 16, coreY + 26);
-
-      ctx.fillStyle = coreTc.main;
-      ctx.font = '700 11.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-      ctx.fillText(snap.core.cmdText, coreX + 16, coreY + 46, coreW * 0.62);
-
-      // Core status pill top-right
-      ctx.font = '700 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-      var bText = snap.core.badge;
-      var bW = Math.ceil(ctx.measureText(bText).width) + 18;
-      var bX = coreX + coreW - bW - 14;
-      drawRoundedRect(ctx, bX, coreY + 12, bW, 24, 12);
-      ctx.fillStyle = snap.core.tone === 'neutral' ? p.recessed : coreTc.main;
-      ctx.fill();
-      ctx.fillStyle = snap.core.tone === 'neutral' ? p.ink2 : coreTc.fg;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(bText, bX + bW / 2, coreY + 24);
+    function renderCoreAndFlow(snap) {
+      var cTone = snap.core.tone;
+      coreBar.className =
+        'tf-core-bar' +
+        (cTone === 'info' ? ' tf-core-bar--info' : cTone === 'ok' ? ' tf-core-bar--ok' : cTone === 'danger' ? ' tf-core-bar--danger' : '');
+      coreCmd.textContent = snap.core.cmdText;
 
       if (snap.core.showMemoryPill) {
-        drawRoundedRect(ctx, coreX + 16, coreY + 53, coreW - 32, 16, 4);
-        ctx.fillStyle = p.surface;
-        ctx.fill();
-        ctx.setLineDash([4, 3]);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = coreTc.border;
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = p.ink2;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '600 9.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-        ctx.fillText(snap.core.memoryText, coreX + coreW / 2, coreY + 61, coreW - 44);
+        coreNote.textContent = snap.core.memoryText;
+        coreNote.className = 'tf-core-bar__note is-memory';
       } else {
-        ctx.fillStyle = p.muted;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = '500 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
-        ctx.fillText(
-          snap.phase === 'before'
-            ? '等待啟動：執行後才會開始讀取並比對下方三方'
-            : snap.phase === 'after-no'
-            ? '記憶體快照已丟棄，無任何檔案或雲端寫入'
-            : '執行階段完成',
-          coreX + 16,
-          coreY + 64,
-          coreW - 32
-        );
+        coreNote.textContent = snap.core.waitingText;
+        coreNote.className = 'tf-core-bar__note';
       }
 
-      // Bottom 3 Nodes
-      var nodeY = 172;
-      var nodeH = 74;
-      var defs = [
-        { title: '1. .tf 設定檔', sub: snap.tf.nodeSub, arrow: snap.tf.arrow, cardTone: snap.tf.cardTone },
-        { title: '2. .tfstate 帳本', sub: snap.state.nodeSub, arrow: snap.state.arrow, cardTone: snap.state.cardTone },
-        { title: '3. Resource 雲端實體', sub: snap.gcp.nodeSub, arrow: snap.gcp.arrow, cardTone: snap.gcp.cardTone }
-      ];
+      coreBadge.textContent = snap.core.badge;
+      coreBadge.className =
+        'ka-tag ' +
+        (cTone === 'info' ? 'ka-tag--info' : cTone === 'ok' ? 'ka-tag--ok' : cTone === 'danger' ? 'ka-tag--danger' : '');
 
-      for (var j = 0; j < defs.length; j++) {
-        var d = defs[j];
-        var dTone =
-          d.cardTone === 'is-ok'
-            ? 'ok'
-            : d.cardTone === 'is-changed'
-            ? 'warn'
-            : d.cardTone === 'is-danger'
-            ? 'danger'
-            : d.cardTone === 'is-info'
-            ? 'info'
-            : 'neutral';
-        var dTc = toneColors(dTone, p);
+      if (snap.phase === 'before') {
+        var guides =
+          '<div class="tf-flow-slot tf-flow-slot--muted">' + renderArrowSvg('none', true) + '</div>' +
+          '<div class="tf-flow-slot tf-flow-slot--muted">' + renderArrowSvg('none', true) + '</div>' +
+          '<div class="tf-flow-slot tf-flow-slot--muted">' + renderArrowSvg('none', true) + '</div>';
+        var bridges = snap.gapBadges
+          .map(function (gb) {
+            var posCls = gb.from === 0 && gb.to === 1 ? 'tf-gap-bridge--01' : 'tf-gap-bridge--12';
+            return '<span class="tf-gap-bridge ' + posCls + ' tf-gap-bridge--' + esc(gb.tone) + '">' + esc(gb.text) + '</span>';
+          })
+          .join('');
+        flowLane.innerHTML = guides + bridges;
 
-        drawRoundedRect(ctx, xs[j], nodeY, boxW, nodeH, 9);
-        ctx.fillStyle = dTone === 'neutral' ? p.surface : dTc.soft;
-        ctx.fill();
-        ctx.lineWidth = dTone === 'neutral' ? 1.5 : 2;
-        ctx.strokeStyle = dTone === 'neutral' ? p.borderStrong : dTc.main;
-        ctx.stroke();
-
-        ctx.fillStyle = p.ink;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = '700 12.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-        ctx.fillText(d.title, cxs[j], nodeY + 30, boxW - 18);
-
-        ctx.fillStyle = dTone === 'neutral' ? p.ink2 : dTc.main;
-        ctx.font = '600 10.5px "JetBrains Mono", "Noto Sans TC", sans-serif';
-        ctx.fillText(d.sub, cxs[j], nodeY + 53, boxW - 18);
-
-        // Vertical arrow between Core and Node
-        if (d.arrow) {
-          var anchorX = cxs[j];
-          var coreAnchorX = Math.max(coreX + 46, Math.min(coreX + coreW - 46, anchorX));
-          drawFlowConnector(ctx, coreAnchorX, coreY + coreH + 3, anchorX, nodeY - 3, d.arrow, p);
+        if (mobileGapNote) {
+          if (snap.gapBadges.length > 0) {
+            mobileGapNote.textContent =
+              '初始落差：' +
+              snap.gapBadges.map(function (g) { return g.text; }).join('  ·  ');
+            mobileGapNote.classList.remove('tf-is-hidden');
+          } else {
+            mobileGapNote.classList.add('tf-is-hidden');
+          }
         }
-      }
-
-      // Horizontal gap badges in 'before' phase
-      if (snap.gapBadges.length > 0) {
-        for (var g = 0; g < snap.gapBadges.length; g++) {
-          var gb = snap.gapBadges[g];
-          var gTc = toneColors(gb.tone, p);
-          var gx1 = xs[gb.from] + boxW - 2;
-          var gx2 = xs[gb.to] + 2;
-          var gy = nodeY + nodeH / 2;
-
-          ctx.save();
-          ctx.strokeStyle = gTc.main;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([4, 3]);
-          ctx.beginPath();
-          ctx.moveTo(gx1, gy);
-          ctx.lineTo(gx2, gy);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          ctx.font = '700 10px "JetBrains Mono", "Noto Sans TC", sans-serif';
-          var gw = Math.ceil(ctx.measureText(gb.text).width) + 12;
-          var gmx = (gx1 + gx2) / 2 - gw / 2;
-          var gmy = nodeY - 36;
-          drawRoundedRect(ctx, gmx, gmy, gw, 22, 11);
-          ctx.fillStyle = gTc.soft;
-          ctx.fill();
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = gTc.border;
-          ctx.stroke();
-          ctx.fillStyle = gTc.main;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(gb.text, gmx + gw / 2, gmy + 11);
-
-          // Tiny connector tick from label down to dashed gap line
-          ctx.strokeStyle = gTc.border;
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo((gx1 + gx2) / 2, gmy + 22);
-          ctx.lineTo((gx1 + gx2) / 2, gy - 2);
-          ctx.stroke();
-          ctx.restore();
+      } else {
+        if (mobileGapNote) {
+          mobileGapNote.classList.add('tf-is-hidden');
         }
+        var arrows = [snap.tf.arrow, snap.state.arrow, snap.gcp.arrow];
+        flowLane.innerHTML = arrows
+          .map(function (a) {
+            var tone = a && a.tone ? a.tone : 'muted';
+            var dir = a && a.dir ? a.dir : 'none';
+            var dashed = !!(a && a.dashed);
+            var label = a && a.label ? a.label : '待命';
+            return (
+              '<div class="tf-flow-slot tf-flow-slot--' + esc(tone) + '">' +
+              renderArrowSvg(dir, dashed) +
+              '<span class="tf-flow-pill tf-flow-pill--' + esc(tone) + '">' + esc(label) + '</span>' +
+              '</div>'
+            );
+          })
+          .join('');
       }
+
+      setMobileFlow(mflowHcl, snap.tf.arrow);
+      setMobileFlow(mflowState, snap.state.arrow);
+      setMobileFlow(mflowGcp, snap.gcp.arrow);
     }
 
     function render() {
       var snap = getScenarioSnapshot(state.scenario, state.cmd, state.phase);
-      currentSnap = snap;
 
       // Sync buttons
       for (var i = 0; i < scenarioBtns.length; i++) {
@@ -1107,7 +1000,7 @@
       }
 
       if (afterLabel) {
-        afterLabel.textContent = snap.hasPrompt ? '3. yes 後（確認寫入完成）' : '3. 結束（無需 yes）';
+        afterLabel.textContent = snap.hasPrompt ? 'yes 後（完成）' : '結束（無需 yes）';
       }
 
       for (var k = 0; k < phaseBtns.length; k++) {
@@ -1131,14 +1024,14 @@
       if (btnPrimary) {
         btnPrimary.classList.remove('ka-btn--primary', 'ka-btn--ok');
         if (snap.phase === 'before') {
-          btnPrimary.textContent = '▶ 執行指令（進入 yes 前）';
+          btnPrimary.textContent = '▶ 執行指令';
           btnPrimary.classList.add('ka-btn--primary');
         } else if (snap.phase === 'pre-yes') {
           if (snap.hasPrompt) {
-            btnPrimary.textContent = '✓ 輸入 yes 確認寫入';
+            btnPrimary.textContent = '✓ 輸入 yes';
             btnPrimary.classList.add('ka-btn--ok');
           } else {
-            btnPrimary.textContent = '→ 查看結束結果';
+            btnPrimary.textContent = '→ 查看結果';
             btnPrimary.classList.add('ka-btn--primary');
           }
         } else {
@@ -1151,39 +1044,46 @@
         btnCancel.classList.toggle('tf-is-hidden', !showCancel);
       }
 
-      // Update 3 world cards
+      // Core engine bar & vector flow lane
+      renderCoreAndFlow(snap);
+
+      // Update 3 world cards (strictly 3 KV rows + 1-line foot)
       cardHcl.className = 'tf-world-card' + (snap.tf.cardTone ? ' ' + snap.tf.cardTone : '');
       badgeHcl.textContent = snap.tf.badgeText;
       badgeHcl.className = 'ka-tag ' + snap.tf.badgeTone;
       kvHcl.innerHTML =
-        kvRow('resource', BASE.addr, '') +
-        kvRow('machine_type', snap.tf.machine, snap.tf.rowTones.machine) +
-        kvRow('tags', snap.tf.tags, snap.tf.rowTones.tags);
+        kvRow('machine', snap.tf.machine, snap.tf.rowTones.machine) +
+        kvRow('tags', snap.tf.tags, snap.tf.rowTones.tags) +
+        kvRow('file_write', snap.tf.fileWrite, snap.tf.fileWriteTone);
       footHcl.className = 'tf-world-card__foot' + (snap.tf.footTone ? ' tf-world-card__foot--' + snap.tf.footTone : '');
       footHcl.textContent = snap.tf.footText;
+      footHcl.title = snap.tf.footText;
 
       cardState.className = 'tf-world-card' + (snap.state.cardTone ? ' ' + snap.state.cardTone : '');
       badgeState.textContent = snap.state.badgeText;
       badgeState.className = 'ka-tag ' + snap.state.badgeTone;
+      var stateSerialId = snap.state.serial + ' · ' + (snap.state.exists ? snap.state.id : '(removed)');
+      var stateSerialTone = snap.state.rowTones.id || (snap.state.serial === 'v2' ? 'ok' : '');
       kvState.innerHTML =
-        kvRow('serial', snap.state.serial, snap.state.serial === 'v2' ? 'ok' : '') +
-        kvRow('gcp_id', snap.state.exists ? snap.state.id : '(removed)', snap.state.rowTones.id) +
-        kvRow('machine_type', snap.state.machine, snap.state.rowTones.machine) +
-        kvRow('tags', snap.state.tags, snap.state.rowTones.tags) +
-        (snap.state.extraRow ? kvRow(snap.state.extraRow.k, snap.state.extraRow.v, snap.state.extraRow.tone) : '');
+        kvRow('serial / id', stateSerialId, stateSerialTone) +
+        kvRow('machine', snap.state.machine, snap.state.rowTones.machine) +
+        kvRow('tags', snap.state.tags, snap.state.rowTones.tags);
       footState.className = 'tf-world-card__foot' + (snap.state.footTone ? ' tf-world-card__foot--' + snap.state.footTone : '');
       footState.textContent = snap.state.footText;
+      footState.title = snap.state.footText;
 
       cardGcp.className = 'tf-world-card' + (snap.gcp.cardTone ? ' ' + snap.gcp.cardTone : '');
       badgeGcp.textContent = snap.gcp.badgeText;
       badgeGcp.className = 'ka-tag ' + snap.gcp.badgeTone;
+      var gcpIdStatus = snap.gcp.exists ? snap.gcp.id + ' · ' + snap.gcp.status : 'NOT_FOUND (404)';
+      var gcpIdTone = !snap.gcp.exists ? 'danger' : snap.gcp.rowTones.id || snap.gcp.rowTones.status || '';
       kvGcp.innerHTML =
-        kvRow('instance_id', snap.gcp.exists ? snap.gcp.id : '（已刪除）', snap.gcp.rowTones.id) +
-        kvRow('machine_type', snap.gcp.machine, snap.gcp.rowTones.machine) +
-        kvRow('tags', snap.gcp.tags, snap.gcp.rowTones.tags) +
-        kvRow('status', snap.gcp.status, snap.gcp.rowTones.status);
+        kvRow('id / status', gcpIdStatus, gcpIdTone) +
+        kvRow('machine', snap.gcp.machine, snap.gcp.rowTones.machine) +
+        kvRow('tags', snap.gcp.tags, snap.gcp.rowTones.tags);
       footGcp.className = 'tf-world-card__foot' + (snap.gcp.footTone ? ' tf-world-card__foot--' + snap.gcp.footTone : '');
       footGcp.textContent = snap.gcp.footText;
+      footGcp.title = snap.gcp.footText;
 
       // Update terminal
       terminalCmd.textContent = snap.core.cmdText;
@@ -1194,13 +1094,21 @@
         })
         .join('');
 
-      // Update callout
-      callout.className = 'ka-callout ka-callout--' + snap.calloutTone;
+      // Update verdict callout + impact pills
+      callout.className = 'ka-callout ka-callout--' + snap.calloutTone + ' tf-verdict-box';
       calloutTitle.textContent = snap.calloutTitle;
       calloutBody.textContent = snap.calloutBody;
-
-      // Draw Canvas
-      drawApplyCanvas(snap);
+      if (impactPills) {
+        impactPills.innerHTML = (snap.impactChips || [])
+          .map(function (chip) {
+            return (
+              '<span class="tf-impact-pill tf-impact-pill--' + esc(chip.tone || 'muted') + '">' +
+              '<strong>' + esc(chip.key) + '</strong> ' + esc(chip.text) +
+              '</span>'
+            );
+          })
+          .join('');
+      }
     }
 
     for (var s = 0; s < scenarioBtns.length; s++) {
@@ -1270,17 +1178,13 @@
       });
     }
 
-    window.addEventListener('ka:themechange', function () {
-      if (currentSnap) drawApplyCanvas(currentSnap);
-    });
-
-    var applyResizeTimer = null;
-    window.addEventListener('resize', function () {
-      clearTimeout(applyResizeTimer);
-      applyResizeTimer = setTimeout(function () {
-        if (currentSnap) drawApplyCanvas(currentSnap);
-      }, 120);
-    });
+    if (workbench) {
+      workbench.addEventListener('ka:tabchange', function (e) {
+        if (e.detail && e.detail.tab !== 'tf-panel-sandbox') {
+          stopAutoplay();
+        }
+      });
+    }
 
     render();
   }
