@@ -811,7 +811,6 @@
   }
 
   function initApplyVisualizer() {
-    var workbench = document.getElementById('tf-apply-workbench');
     var scenarioWrap = document.getElementById('tf-drift-scenarios');
     var cmdGroup = document.getElementById('tf-cmd-group');
     var stepper = document.getElementById('tf-phase-stepper');
@@ -1174,14 +1173,6 @@
           stopAutoplay();
         } else {
           startAutoplay();
-        }
-      });
-    }
-
-    if (workbench) {
-      workbench.addEventListener('ka:tabchange', function (e) {
-        if (e.detail && e.detail.tab !== 'tf-panel-sandbox') {
-          stopAutoplay();
         }
       });
     }

@@ -15,33 +15,14 @@
   padding: 0.78rem 1rem;
 }
 
-.tf-workbench-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem 0.75rem;
-  margin-bottom: 0.5rem;
-}
-
-.tf-workbench-bar .ka-tabs {
-  margin-bottom: 0;
-  gap: 0.35rem;
-}
-
-.tf-workbench-bar .ka-tab {
-  padding: 0.34rem 0.76rem;
-  font-size: var(--ka-text-xs);
-}
-
 .tf-target-pill {
   font-family: var(--ka-font-mono);
-  font-size: 0.74rem;
+  font-size: 0.71rem;
   color: var(--ka-ink-2);
   background-color: var(--ka-recessed);
   border: 1px solid var(--ka-border);
   border-radius: var(--ka-radius-pill);
-  padding: 0.2rem 0.58rem;
+  padding: 0.12rem 0.5rem;
   white-space: nowrap;
 }
 
@@ -158,6 +139,19 @@
 .tf-apply-stage {
   padding: 0.55rem 0.7rem;
   margin-bottom: 0.5rem;
+}
+
+.tf-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.42rem;
+}
+
+.tf-stage-head .tf-legend--compact {
+  margin-bottom: 0;
 }
 
 .tf-legend--compact {
