@@ -132,7 +132,7 @@
             <span class="ka-eyebrow">2.2 / Apply vs Apply -refresh-only</span>
             <h2 id="heading-three-way">視覺化對照：<code>terraform apply</code> vs <code>terraform apply -refresh-only</code></h2>
             <p>
-              選擇一個情境並切換執行指令，沿著「<strong>執行前 → 輸入 <code>yes</code> 前 → 輸入 <code>yes</code> 後</strong>」三個時間點，觀察 <code>.tf</code>、<code>.tfstate</code> 與 GCP <code>Resource</code> 的讀寫箭頭與實質變化。
+              選擇一個情境並切換執行指令，沿著「<strong>執行前 → 輸入 <code>yes</code> 前（唯讀預覽） → 輸入 <code>yes</code> 後</strong>」三個時間點，觀察 <code>.tf</code>、<code>.tfstate</code> 與 GCP <code>Resource</code> 的讀寫箭頭與實質變化。執行 <code>apply</code> 後、在等待輸入 <code>yes</code> 之前，Terraform 會自動先向雲端唯讀查證並印出變更預覽（這是 <code>apply</code> 內建的預覽階段，不需另外下 <code>terraform plan</code> 或 <code>terraform refresh</code>）。
             </p>
           </div>
 
@@ -160,7 +160,7 @@
                 <div class="tf-phase-stepper" id="tf-phase-stepper" role="group" aria-label="切換執行階段">
                   <button type="button" class="tf-phase-step is-active" data-phase="before">1. 執行前（初始落差）</button>
                   <span class="tf-phase-arrow" aria-hidden="true">→</span>
-                  <button type="button" class="tf-phase-step" data-phase="pre-yes">2. yes 前（Refresh &amp; Plan 預覽）</button>
+                  <button type="button" class="tf-phase-step" data-phase="pre-yes">2. yes 前（唯讀預覽）</button>
                   <span class="tf-phase-arrow" aria-hidden="true">→</span>
                   <button type="button" class="tf-phase-step" data-phase="after-yes"><span id="tf-phase-after-label">3. yes 後（確認寫入完成）</span></button>
                 </div>
@@ -239,7 +239,7 @@
 
               <div class="tf-compare-phases">
                 <div class="tf-compare-phase">
-                  <div class="tf-compare-phase__title">yes 前（Refresh &amp; Plan）</div>
+                  <div class="tf-compare-phase__title">yes 前（唯讀預覽）</div>
                   <div class="tf-artifact-list">
                     <div class="tf-artifact-item tf-artifact-item--info">
                       <div class="tf-artifact-item__name"><span>.tf</span><span>唯讀</span></div>
@@ -247,7 +247,7 @@
                     </div>
                     <div class="tf-artifact-item tf-artifact-item--info">
                       <div class="tf-artifact-item__name"><span>.tfstate</span><span>唯讀 v1</span></div>
-                      <span class="tf-artifact-item__desc">Refresh 結果只暫存記憶體</span>
+                      <span class="tf-artifact-item__desc">雲端查證結果只暫存記憶體</span>
                     </div>
                     <div class="tf-artifact-item tf-artifact-item--info">
                       <div class="tf-artifact-item__name"><span>Resource</span><span>GET 唯讀</span></div>
@@ -287,7 +287,7 @@
 
               <div class="tf-compare-phases">
                 <div class="tf-compare-phase">
-                  <div class="tf-compare-phase__title">yes 前（Refresh 預覽）</div>
+                  <div class="tf-compare-phase__title">yes 前（唯讀預覽）</div>
                   <div class="tf-artifact-list">
                     <div class="tf-artifact-item">
                       <div class="tf-artifact-item__name"><span>.tf</span><span>略過變更</span></div>
@@ -331,8 +331,8 @@
             <div class="ka-callout__title">三個核心鐵律</div>
             <ul class="tf-drift-list">
               <li><strong><code>.tf</code> 永遠不會被指令自動改寫</strong>：執行 <code>terraform apply -refresh-only</code> 接受外部變更後，記得人工同步 <code>.tf</code> 程式碼，否則下次正常 <code>terraform apply</code> 仍會把線上手改覆蓋回去。</li>
-              <li><strong>輸入 <code>yes</code> 之前皆為零寫入</strong>：不論哪種指令，Refresh 查回的狀態只會暫存在記憶體供預覽；在提示處輸入 <code>no</code> 取消時，<code>.tfstate</code> 與 GCP <code>Resource</code> 都會維持原狀。</li>
-              <li><strong>外部「全新建立」的資源不會出現在 Refresh 清單</strong>：Refresh 只會查詢 <code>.tfstate</code> 已記錄的既有資源；若要納管未受追蹤的雲端資源，請改用 2.5 節的 <code>import {}</code> 區塊。</li>
+              <li><strong>輸入 <code>yes</code> 之前皆為內建唯讀預覽（零寫入）</strong>：不論 <code>apply</code> 或 <code>apply -refresh-only</code>，執行後都會先自動向雲端查證現況並算出待確認變更，暫存於記憶體供預覽（並非另外執行 <code>terraform refresh</code> 或 <code>terraform plan</code>）；在提示處輸入 <code>no</code> 取消時，<code>.tfstate</code> 與 GCP <code>Resource</code> 都會維持原狀。</li>
+              <li><strong>外部「全新建立」的資源不會被自動查出來</strong>：<code>apply</code> 內建的雲端查證只會讀取 <code>.tfstate</code> 已記錄的既有資源；若要納管未受追蹤的雲端資源，請改用 2.5 節的 <code>import {}</code> 區塊。</li>
             </ul>
           </div>
         </section>

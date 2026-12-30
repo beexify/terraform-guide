@@ -169,7 +169,7 @@
       if (!isRefreshOnly) {
         core.badge = 'yes 前 · 唯讀預覽中';
         core.tone = 'info';
-        core.memoryText = '記憶體快照：已完成 Refresh 並算出 Plan';
+        core.memoryText = '記憶體快照：已查雲端現況並算出變更預覽';
         tf.cardTone = 'is-info';
         tf.badgeText = '唯讀讀取';
         tf.badgeTone = 'ka-tag--info';
@@ -242,7 +242,7 @@
           ];
           calloutTone = 'warn';
           calloutTitle = 'yes 前（terraform apply）：偵測 404，規劃重新建立 VM';
-          calloutBody = '記憶體快照標記 vm-web-8412 已消失，但 .tf 仍宣告要這台 VM，因此 Plan 顯示 +1 to add。磁碟／GCS 的 .tfstate 仍停在 v1。';
+          calloutBody = '記憶體快照標記 vm-web-8412 已消失，但 .tf 仍宣告要這台 VM，因此變更預覽顯示 +1 to add。磁碟／GCS 的 .tfstate 仍停在 v1。';
         } else {
           terminalLines = [
             { cls: 'tf-diff-muted', text: 'google_compute_instance.web: Refreshing state... [id=vm-web-8412]' },
@@ -377,7 +377,7 @@
       ];
       calloutTone = 'danger';
       calloutTitle = '已輸入 no 取消：.tfstate 與 Resource 皆零寫入';
-      calloutBody = '在提示階段取消非常安全——Terraform 會直接丟棄記憶體中的 Refresh 與 Plan 快照，磁碟／GCS 上的 .tfstate 仍維持 v1。';
+      calloutBody = '在提示階段取消非常安全——Terraform 會直接丟棄記憶體中的雲端查證與預覽快照，磁碟／GCS 上的 .tfstate 仍維持 v1。';
     }
 
     // AFTER-YES phase
